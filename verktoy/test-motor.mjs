@@ -62,7 +62,8 @@ const hvilke = {};
 for (let s = 1; s <= N; s++) {
   const { S, rad } = spill(s, s % 2 ? 'tilfeldig' : 'passiv');
   rad.forEach((r) => r.forEach((v, j) => { const e = ekstrem[VIS[j]]; e[0] = Math.min(e[0], v); e[1] = Math.max(e[1], v); }));
-  S.x.forEach((v, i) => { if (Math.abs(v) >= 3.99) { klemt++; hvilke[M.ids[i]] = (hvilke[M.ids[i]] || 0) + 1; } });
+  // Faste variabler (spaker, statsgjeld, budsjettbalanse) settes utenfra og skal kunne mettes.
+  S.x.forEach((v, i) => { if (!M.fast[i] && Math.abs(v) >= 3.99) { klemt++; hvilke[M.ids[i]] = (hvilke[M.ids[i]] || 0) + 1; } });
   if (vis(M, S, 'oppslutning') >= 30) gjenvalg++;
 }
 const ms = performance.now() - t0;
@@ -74,13 +75,33 @@ const vr = valgresultat(M, S);
 console.log('Valgresultat (frø 42):', vr);
 
 // Ingen ideologi skal alltid vinne: sammenlign strategier på samme frø.
-console.log('\nStrategi    | snitt oppslutning | gjenvalgt | snitt ettermæle | fond om 20 år');
-for (const strat of ['passiv', 'tilfeldig', 'populist', 'ansvarlig', 'gavmild', 'flink']) {
-  let o = 0, g = 0, e = 0, f = 0; const n = 30;
+// Ettermælet er folkets velferd pluss statens robusthet (fond minus gjeld om 20 år).
+console.log('\nStrategi    | snitt oppslutning | gjenvalgt | ettermæle (folket + statskassen) | fond om 20 år | gjeld om 20 år');
+const STRAT = ['passiv', 'tilfeldig', 'populist', 'ansvarlig', 'gavmild', 'flink'];
+const n = 30, resultat = {};
+for (const strat of STRAT) {
+  let o = 0, g = 0, e = 0, ev = 0, er = 0, f = 0, gj = 0;
+  resultat[strat] = [];
   for (let s = 1; s <= n; s++) {
     const { S } = spill(s, strat);
     const r = valgresultat(M, S);
-    o += r.oppslutning; g += r.gjenvalgt; e += r.ettermale; f += r.fond.deg;
+    resultat[strat].push(r);
+    o += r.oppslutning; g += r.gjenvalgt; e += r.ettermale; ev += r.velferdDel; er += r.robusthetDel; f += r.fond.deg; gj += r.gjeld.deg;
   }
-  console.log(strat.padEnd(11), '|', (o / n).toFixed(1).padStart(17), '|', String(g).padStart(9), '|', (e / n).toFixed(1).padStart(15), '|', Math.round(f / n).toString().padStart(13));
+  const etter = `${(e / n).toFixed(1).padStart(6)} (${Math.round(ev / n)} ${er < 0 ? '−' : '+'} ${Math.abs(Math.round(er / n))})`;
+  console.log(strat.padEnd(11), '|', (o / n).toFixed(1).padStart(17), '|', String(g).padStart(9), '|', etter.padStart(32), '|', Math.round(f / n).toString().padStart(13), '|', Math.round(gj / n).toString().padStart(14));
+}
+
+// Hvem har best ettermæle i hvert enkelt spill? Ingen strategi skal vinne nesten hver gang.
+const aktive = ['populist', 'ansvarlig', 'gavmild', 'flink'];
+const vinner = {};
+for (let s = 0; s < n; s++) {
+  const best = aktive.reduce((a, b) => (resultat[b][s].ettermale > resultat[a][s].ettermale ? b : a));
+  vinner[best] = (vinner[best] || 0) + 1;
+}
+console.log('Best ettermæle per spill:', vinner);
+const dominerer = Object.entries(vinner).find(([, k]) => k >= 0.9 * n);
+if (dominerer) {
+  console.log(`FEIL: «${dominerer[0]}» har best ettermæle i ${dominerer[1]} av ${n} spill. Én strategi vinner nesten alltid.`);
+  process.exitCode = 1;
 }

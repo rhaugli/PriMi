@@ -43,7 +43,7 @@ export function kompiler(kart, kal, innhold) {
 
   const fast = new Array(ids.length).fill(false);
   ids.forEach((id, i) => {
-    if (typ[i] === 'spak' || kal.eksterne[id] || kal.trend[id] !== undefined || id === 'statsgjeld') fast[i] = true;
+    if (typ[i] === 'spak' || kal.eksterne[id] || kal.trend[id] !== undefined || id === 'statsgjeld' || id === 'budsjettbalanse') fast[i] = true;
   });
 
   const spaker = kal.spaker.map((s) => ({ ...s, i: idx[s.id], navn: kart.variabler[idx[s.id]].navn }));
@@ -192,7 +192,7 @@ export function simuler(M, S) {
 
   // 3. Samfunnet reagerer.
   const P = pulsVektor(M, S);
-  S.x[M.idx.statsgjeld] = (S.penger.gjeld - M.kal.penger.gjeld) / 400;
+  pengerTilGraf(M, S);
   grafSteg(M, S, P, true);
 
   // 4. Pengene.
@@ -365,16 +365,26 @@ function grafSteg(M, S, P, forklar = false) {
   S.x = ny;
 }
 
+// Følg pengene: gjelden og underskuddet i statskassen virker tilbake på samfunnet.
+// Underskudd gir inflasjon og svekker troen på handlingsregelen, og det gir høyere rente.
+function pengerTilGraf(M, S) {
+  const k = M.kal.penger;
+  const tak = M.kal.graf.klemme;
+  S.x[M.idx.statsgjeld] = klem((S.penger.gjeld - k.gjeld) / 400, -tak, tak);
+  S.x[M.idx.budsjettbalanse] = klem((S.penger.balanseSnitt || 0) / k.underskuddPerIndeks, -tak, tak);
+}
+
 function pengeSteg(M, S) {
   const k = M.kal.penger;
   const x = (id) => S.x[M.idx[id]];
   const vekst = (konto) => Math.pow(1 + (k.vekstPerKvartal?.[konto] || 0), S.kvartal);
   let skatt = k.skatt * vekst('skatt'), avgift = k.avgift * vekst('avgift'), utg = k.utgifter * vekst('utgifter');
+  let spakNetto = 0;
   for (const s of M.spaker) {
     const d = (S.spaker[s.id] - s.standard) * (s.perEnhet || 0) / 4;
-    if (s.konto === 'skatt') skatt += d;
-    else if (s.konto === 'avgift') avgift += d;
-    else if (s.konto === 'utgift') utg += d;
+    if (s.konto === 'skatt') { skatt += d; spakNetto += d; }
+    else if (s.konto === 'avgift') { avgift += d; spakNetto += d; }
+    else if (s.konto === 'utgift') { utg += d; spakNetto -= d; }
   }
   skatt *= 1 + 0.04 * x('skatteinntekter');
   avgift *= 1 + 0.04 * x('avgiftsinntekter');
@@ -403,16 +413,23 @@ function pengeSteg(M, S) {
   S.penger.engangs = 0;
   const petro = k.petro * (1 + 0.3 * (x('oljepris') + x('gasspris')) / 2);
   const oljepenger = (S.spaker.spak_oljepenger / 100) * S.penger.fond / 4;
+  const ekstraOlje = ((S.spaker.spak_oljepenger - M.spakMap.spak_oljepenger.standard) / 100) * S.penger.fond / 4;
+  // Renter på gjelden du har lagt til. Den gamle gjelden ligger allerede i driften.
+  const renter = Math.max(0, S.penger.gjeld - k.gjeld) * (vis(M, S, 'styringsrente') + k.gjeldsrente.paslag) / 100 / 4;
   const inntekter = skatt + avgift + kraft + k.utbytte;
-  const utgifter = utg + tiltak + stromtiltak + engangs;
+  const utgifter = utg + tiltak + stromtiltak + engangs + renter;
   const balanse = inntekter + oljepenger - utgifter;
   const avkastning = k.fondAvkastning.snitt + k.fondAvkastning.sigma * normal(S);
   S.penger.gjeld -= balanse;
   S.penger.fond = S.penger.fond * (1 + avkastning) + petro - oljepenger;
+  // Underskuddet som skyldes politikken, ikke konjunkturene: dine spaker, tiltak, renter på
+  // ny gjeld og oljepenger utover dagens uttak. Glattet over omtrent et år.
+  const politikk = spakNetto - tiltak - stromtiltak - engangs - renter - ekstraOlje;
+  S.penger.balanseSnitt = 0.75 * (S.penger.balanseSnitt || 0) + 0.25 * politikk;
 
   return {
     skatt, avgift, kraft, utbytte: k.utbytte, oljepenger, petro,
-    drift: utg, tiltak, stromtiltak, engangs,
+    drift: utg, tiltak, stromtiltak, engangs, renter,
     inntekter, utgifter, balanse, avkastning,
     fond: S.penger.fond, gjeld: S.penger.gjeld,
     uttakProsent: S.spaker.spak_oljepenger,
@@ -672,10 +689,13 @@ function kopi(S) { return JSON.parse(JSON.stringify(S)); }
 function fremskriv(M, S, kvartaler) {
   const T = kopi(S);
   T.utenSaker = true; T.ferdig = false; T.ko = [];
+  // Samme markedsflaks for deg og den passive statsministeren, så bare politikken skiller.
+  T.rng = (S.seed ^ 0x5eed) >>> 0;
   let sum = 0;
   for (let i = 0; i < kvartaler; i++) {
     T.kvartal++;
     const P = pulsVektor(M, T);
+    pengerTilGraf(M, T);
     grafSteg(M, T, P);
     pengeSteg(M, T);
     sum += velferd(M, T);
@@ -695,11 +715,16 @@ export function valgresultat(M, S) {
   const passiv = passivStatsminister(M, S.seed);
   const deg = fremskriv(M, S, 80);
   const ingen = fremskriv(M, passiv, 80);
-  const ettermale = Math.round((deg.snitt - ingen.snitt) * 100);
+  // Historiebøkene ser både på folket og på statskassen du etterlot: fond minus gjeld om 20 år.
+  const velferdDel = Math.round((deg.snitt - ingen.snitt) * 100);
+  const formue = (r) => r.fond - r.gjeld;
+  const robusthetDel = Math.round((formue(deg) - formue(ingen)) / ingen.fond * 100 * M.kal.ettermale.robusthetPerProsent);
   return {
     oppslutning: opp,
     gjenvalgt: opp >= M.kal.valgTerskel,
-    ettermale,
+    ettermale: velferdDel + robusthetDel,
+    velferdDel,
+    robusthetDel,
     velferdNa: velferd(M, S),
     fond: { deg: deg.fond, ingen: ingen.fond, na: S.penger.fond },
     gjeld: { deg: deg.gjeld, ingen: ingen.gjeld },

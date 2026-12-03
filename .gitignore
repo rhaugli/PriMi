@@ -1,13 +1,3 @@
 node_modules/
 __pycache__/
 *.pyc
-
-# Hjemmeautomasjon som har havnet i denne mappen, hører ikke til spillet
-certbot/
-claude-bridge/
-ha/
-ipad/
-telldus/
-sonoff-zbdongle-e.jpg
-svchost_memory.ps1
-fjern-fortinet.ps1

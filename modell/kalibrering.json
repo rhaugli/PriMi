@@ -6,6 +6,7 @@
   "trendRetur": { "slitasje": 0.08 },
   "nyeSakerPerKvartal": [4, 6],
   "valgTerskel": 28,
+  "ettermale": { "robusthetPerProsent": 8 },
   "kalender": { "plasser": 5, "maksOverbooking": 2 },
   "kapital": { "start": 10, "basis": 3, "maks": 15 },
   "graf": {
@@ -35,6 +36,8 @@
     "utgifter": 525,
     "petro": 150,
     "fondAvkastning": { "snitt": 0.0075, "sigma": 0.035 },
+    "gjeldsrente": { "paslag": 0.3 },
+    "underskuddPerIndeks": 10,
     "vekstPerKvartal": { "skatt": 0.005, "avgift": 0.005, "utgifter": 0.006 },
     "kraft": { "perKrone": 17.5, "bunn": 0.15, "etterslep": 4, "startPris": 1.0 },
     "sesong": [1.4, 0.9, 0.6, 1.1]

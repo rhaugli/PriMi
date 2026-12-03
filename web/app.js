@@ -227,6 +227,7 @@ function tegnBudsjett() {
       <tr><td>Dine tiltak</td><td>−${nb(r.tiltak, 1)}</td></tr>
       <tr><td>Strømtiltak</td><td>${r.stromtiltak > 0 ? '−' : '+'}${nb(Math.abs(r.stromtiltak), 1)}</td></tr>
       <tr><td>Engangsutgifter</td><td>−${nb(r.engangs, 1)}</td></tr>
+      ${r.renter > 0.05 ? `<tr><td>Renter på gjelden du har tatt opp</td><td>−${nb(r.renter, 1)}</td></tr>` : ''}
       <tr class="sum"><td>Resultat</td><td class="${r.balanse >= 0 ? 'opp' : 'ned'}">${r.balanse >= 0 ? '+' : ''}${nb(r.balanse, 1)}</td></tr>
       <tr><td>Petroleumsinntekter (rett i fondet)</td><td>${nb(r.petro, 1)}</td></tr>
       <tr><td>Fondets avkastning</td><td>${nb(r.avkastning * 100, 1)} %</td></tr>
@@ -430,7 +431,11 @@ function visValg() {
       En statsminister som ikke rørte en eneste sak, ville fått ${nb(v.passivOppslutning, 1)} %.</p>
     <p class="seksjon-tittel">Historiebøkenes dom (landet 20 år frem)</p>
     <div class="stor-tall ${god ? 'opp' : v.ettermale < -5 ? 'ned' : 'noyt'}">${v.ettermale > 0 ? '+' : ''}${v.ettermale}</div>
-    <p>Hvor mye bedre landet har det enn hvis du ikke hadde gjort noe, målt på kjøpekraft, helse, skole, arbeid, forskjeller, tillit og klima.</p>
+    <div class="sammenlign">
+      <span>Folket<br><small class="noyt">kjøpekraft, helse, skole, arbeid, forskjeller, tillit og klima</small></span><b>${v.velferdDel > 0 ? '+' : ''}${v.velferdDel}</b><span></span>
+      <span>Statskassen<br><small class="noyt">oljefond minus statsgjeld</small></span><b>${v.robusthetDel > 0 ? '+' : ''}${v.robusthetDel}</b><span></span>
+    </div>
+    <p>Hvor mye bedre landet står enn om du ikke hadde gjort noe. Regningen for underskudd og gjeld kommer med renter, og den betales av de som kommer etter deg.</p>
     <p class="dom">${esc(dom)}</p>
     <p class="seksjon-tittel">Rik stat eller rik befolkning?</p>
     <div class="sammenlign">

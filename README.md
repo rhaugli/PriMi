@@ -31,7 +31,7 @@ Spillet lagres i nettleseren. Et spill på mobilen og et spill på PC-en er derf
 
 | Mappe | Innhold |
 |---|---|
-| `modell/arsakskart.json` | Årsakskartet: 169 variabler og 424 koblinger |
+| `modell/arsakskart.json` | Årsakskartet: 169 variabler og 426 koblinger |
 | `modell/kalibrering.json` | Startverdier, enheter, budsjettspaker og vanskelighetsgrad |
 | `innhold/saker.json`, `saker-tilfeldige.json` | Sakene i innboksen, med valg og konsekvenser |
 | `innhold/stortinget.json` | Partiene, setene, standpunktene og kravene deres |
@@ -47,4 +47,4 @@ Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i
 ```
 node verktoy/test-motor.mjs
 ```
-Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink.
+Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill.

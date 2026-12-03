@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **drodlefase – ingen kode ennå.**
+Status: **spillbar prototype (v0.1)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
 
 ---
 
@@ -105,7 +105,7 @@ Flere akser i stedet for én poengsum:
 - **Makt:** gjenvalg og tid ved makten.
 - **Folkets velstand:** medianens realinntekt, helse, forskjeller, tillit.
 - **Statens robusthet:** fond, gjeld, evne til å møte kriser.
-- **Ettermæle:** ved avgang simuleres 20 år frem, og «historiebøkene» feller dommen.
+- **Ettermæle:** ved avgang simuleres 20 år frem, og «historiebøkene» feller dommen. Dommen er folkets velferd pluss statens formue (fond minus gjeld), begge målt mot en statsminister som ikke gjorde noe, med samme markedsflaks.
 
 ## 8. Visuelt uttrykk og grensesnitt (skisse)
 
@@ -155,6 +155,7 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-02 | Prototype v0.1 bygget: vanilla JavaScript uten byggesteg og uten rammeverk. Spillet kjører i nettleseren og hostes som statiske filer (nginx i Docker). Mobil først. |
 | 2026-12-02 | Effektivitet er et krav: simuleringen bruker ca. 0,1 ms per kvartal, og serveren gjør bare filoverføring. |
 | 2026-12-02 | Første mål: spillbart for utvikleren selv. Prototype i nettleser (TypeScript). Steam-versjonen håndteres senere av egen produksjon. |
+| 2026-12-03 | Regningen kommer: ny statsgjeld koster renter, og underskudd som skyldes politikken (inkludert oljepenger over dagens uttak) gir inflasjon og svekker handlingsregelen, som gir høyere rente. Ettermælet teller statens formue. Robottestene feiler hvis én strategi har best ettermæle i 90 % av spillene. |
 
 ## Åpne spørsmål
 

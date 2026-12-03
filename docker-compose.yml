@@ -3,12 +3,24 @@ services:
     build: .
     container_name: primi
     ports:
-      - "8080:80"
+      - "8080:8080"
     restart: unless-stopped
     read_only: true
     tmpfs:
       - /var/cache/nginx
-      - /var/run
       - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 32m
     cpus: 0.25
+    pids_limit: 64
+
+networks:
+  # Eget nettverk uten NAT: containeren kan ta imot trafikk fra tunnelen, men ikke ringe ut
+  # til internett. Fast navn på broen, så brannmurregelen i README treffer.
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: br-primi
+      com.docker.network.bridge.enable_ip_masquerade: "false"

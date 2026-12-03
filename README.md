@@ -21,6 +21,28 @@ docker compose up -d --build
 ```
 Spillet ligger da på port 8080. Containeren er en nginx som bare sender filer. Den er begrenset til 32 MB minne og en kvart CPU-kjerne, og den bruker langt mindre.
 
+**Sikring:** nginx kjører uten root (bruker 101), med skrivebeskyttet filsystem, uten Linux-rettigheter (`cap_drop: ALL`) og med `no-new-privileges`. Bare GET og HEAD er tillatt, og en Content-Security-Policy hindrer fremmede skript. Nettverket `br-primi` har ikke NAT, så containeren når verken internett eller hjemmenettet. Hold nginx-versjonen i `Dockerfile` oppdatert.
+
+Vertsmaskinen selv kan containeren likevel nå (SSH, Plex osv.). Det stenges med en brannmurregel som krever sudo. Kjør én gang på docker-boksen:
+```
+sudo tee /etc/systemd/system/primi-brannmur.service >/dev/null <<'EOF'
+[Unit]
+Description=Hindre PriMi-containeren i å åpne tilkoblinger til verten
+After=network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -I INPUT -i br-primi -m conntrack --ctstate NEW -j DROP
+ExecStop=/usr/sbin/iptables -D INPUT -i br-primi -m conntrack --ctstate NEW -j DROP
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl enable --now primi-brannmur
+```
+Regelen stopper bare nye tilkoblinger *fra* containeren. Tunnelen og nettleseren når fortsatt spillet.
+
 **For å spille utenfra:** Ikke åpne porten direkte i ruteren. To trygge alternativer:
 - **Tailscale** (anbefalt for privat bruk): installer på boksen og telefonen. Da når du spillet fra hvor som helst, uten at det er synlig for andre.
 - **Cloudflare Tunnel**: gir en vanlig https-lenke du kan dele med andre, uten åpne porter.

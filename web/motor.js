@@ -67,16 +67,18 @@ export function kompiler(kart, kal, innhold) {
   const kommuner = ekteKommuner(kdata, innhold.kommunerAlle, innhold.alleKommuner);
   const sumVekt = kommuner.reduce((s, k) => s + kommuneVekt(k), 0);
   for (const mal of kdata.saker || []) {
-    for (const k of kommuner.filter((q) => q.profil)) {
+    for (const k of kommuner.filter((q) => q.profil || mal.alle)) {
       if (mal.filter?.distrikt !== undefined && k.distrikt < mal.filter.distrikt) continue;
-      const tall = { mrd: k.prosjekt.mrd, halv: k.prosjekt.mrd / 2, krise: Math.round((0.05 + k.innbyggere / 1000 * 1.5) * 100) / 100 };
-      let t = JSON.stringify(mal).replaceAll('{kommune}', k.navn).replaceAll('{prosjekt}', k.prosjekt.tekst);
+      const tall = { mrd: k.prosjekt?.mrd, halv: k.prosjekt?.mrd / 2, krise: Math.round((0.05 + k.innbyggere / 1000 * 1.5) * 100) / 100,
+        lobby: Math.round((0.02 + k.innbyggere / 1000 * 0.6) * 100) / 100 };
+      let t = JSON.stringify(mal).replaceAll('{kommune}', k.navn).replaceAll('{prosjekt}', k.prosjekt?.tekst ?? '');
       for (const [n, v] of Object.entries(tall)) t = t.replaceAll(`"{${n}}"`, String(v));
       const sak = JSON.parse(t);
       sak.id = `${mal.id}@${k.id}`;
       sak.kommuneId = k.id; // «kommune: true» betyr noe annet: at saken kan overlates til kommunene.
       if (sak.tilfeldig) sak.vekt = (mal.vekt ?? 1) * kommuneVekt(k) / sumVekt;
       delete sak.filter;
+      delete sak.alle;
       saker[sak.id] = sak;
     }
   }
@@ -164,6 +166,7 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     reformForslag: {}, reformAvtaler: [], budsjettAvtaler: [], reformer: 0, nyheter: [],
     trekk: [],
     kommuner: nyeKommuner(M), ks: { aar: -1 }, velgere: {}, utspill: {}, mennesker,
+    allianser: { distrikt: [], storby: [] }, aaretsKommune: [],
     alleKommuner: !!M.alleKommuner, stemmer: {}, krav: {}, forslag: null, mistillit: null, mistillitSist: {}, regjering: null, seter: null, skifter: [],
   };
   for (const [id, e] of Object.entries(k.eksterne)) S.x[M.idx[id]] = e.start || 0;
@@ -246,7 +249,7 @@ export function utfor(M, S, tr) {
 }
 
 // Hvem som kan gjøre hva. Trekk uten «av» er statsministerens (enspiller).
-const ROLLE = { eiendomsskatt: 'ordforer', kommuneKrav: 'ordforer', utspill: 'opposisjon', stem: 'opposisjon', krav: 'opposisjon', mistillit: 'opposisjon' };
+const ROLLE = { eiendomsskatt: 'ordforer', kommuneKrav: 'ordforer', lobby: 'ordforer', allianse: 'ordforer', utspill: 'opposisjon', stem: 'opposisjon', krav: 'opposisjon', mistillit: 'opposisjon' };
 
 function utforTrekk(M, S, tr, meldinger = S.nyheter) {
   if (S.ferdig) return { feil: 'Perioden er over.' };
@@ -320,6 +323,26 @@ function utforTrekk(M, S, tr, meldinger = S.nyheter) {
       const mrd = Math.round(+tr.mrd);
       if (!Number.isFinite(mrd) || mrd < 0 || mrd > 12) return { feil: 'Kravet må være mellom 0 og 12 mrd.' };
       S.kommuner[tr.kommune].krav = mrd;
+      return null;
+    }
+    case 'lobby': {
+      // Ordføreren leier inn et PR-byrå og havner rett i statsministerens innboks. Én gang i året.
+      const st = S.kommuner[tr.kommune], id = `klobby@${tr.kommune}`;
+      if (!M.saker[id]) return { feil: 'Kommunen kan ikke drive lobbyvirksomhet.' };
+      if (S.kvartal - (st.lobbySist ?? -9) < 4) return { feil: 'Du har vært i Oslo med lobbyisten for under et år siden.' };
+      if (S.aktive.some((a) => a.id === id)) return { feil: 'Saken ligger allerede hos statsministeren.' };
+      st.lobbySist = S.kvartal;
+      st.okonomi = klem(st.okonomi - 0.1, -3, 3);
+      S.aktive.push({ id, heat: 2, alder: 0, fra: S.kvartal });
+      meldinger.push(`${M.kommuneMap[tr.kommune].navn} sender lobbyister til statsministeren`);
+      return null;
+    }
+    case 'allianse': {
+      const k = M.kommuneMap[tr.kommune];
+      if (tr.allianse !== null && !ALLIANSER[tr.allianse]) return { feil: 'Ukjent allianse.' };
+      if (tr.allianse && !ALLIANSER[tr.allianse].kan(k)) return { feil: `${k.navn} passer ikke i ${ALLIANSER[tr.allianse].navn}.` };
+      for (const liste of Object.values(S.allianser)) { const i = liste.indexOf(tr.kommune); if (i >= 0) liste.splice(i, 1); }
+      if (tr.allianse) S.allianser[tr.allianse].push(tr.kommune);
       return null;
     }
     case 'utspill': {
@@ -958,6 +981,7 @@ export function migrer(M, S) {
   S.kommuner ||= nyeKommuner(M); S.ks ||= { aar: -1 }; S.velgere ||= {}; S.utspill ||= {};
   S.stemmer ||= {}; S.krav ||= {}; S.forslag ??= null; S.mistillit ??= null; S.mistillitSist ||= {};
   S.regjering ??= null; S.seter ??= null; S.skifter ||= [];
+  S.allianser ||= { distrikt: [], storby: [] }; S.aaretsKommune ||= [];
   return S;
 }
 
@@ -1064,7 +1088,7 @@ export function erKsKvartal(M, S) { return M.kommuner.length > 0 && S.kvartal % 
 function nyeKommuner(M) {
   return Object.fromEntries(M.kommuner.map((k) => [k.id, {
     okonomi: k.basis || 0, tjenester: 0.5 * (k.basis || 0), misnoye: 0, eiendomsskatt: k.eiendomsskatt, tilskudd: 0, robek: false, endret: -9,
-    ordforer: k.ordforer.navn, parti: k.ordforer.parti,
+    ordforer: k.ordforer.navn, parti: k.ordforer.parti, aarStart: 1.5 * (k.basis || 0),
   }]));
 }
 
@@ -1120,6 +1144,24 @@ function kommuneSteg(M, S, overskrifter, hendelser) {
   }
   if (Math.abs(mis) > 0.05) puls(M, S, 'protestparti', 0.08 * mis, 1, 0, 'Misnøye i kommunene');
   if (S.kvartal === M.kdata.kommunevalgKvartal) kommunevalg(M, S, overskrifter, hendelser);
+  if (S.kvartal % 4 === 3) aaretsKommune(M, S, overskrifter);
+}
+
+// Årets kommune: den som har kommet seg mest i løpet av året (økonomi og tjenester opp, misnøye ned).
+function aaretsKommune(M, S, overskrifter) {
+  const poeng = (st) => st.okonomi + st.tjenester - st.misnoye;
+  let best = null, bestD = -Infinity;
+  for (const k of M.kommuner) {
+    const st = S.kommuner[k.id];
+    const d = poeng(st) - (st.aarStart ?? poeng(st));
+    if (d > bestD + 1e-9) { best = k; bestD = d; }
+    st.aarStart = poeng(st);
+  }
+  if (!best || bestD <= 0) return;
+  S.aaretsKommune ||= [];
+  S.aaretsKommune.push({ aar: aaret(S), id: best.id });
+  if (S.mennesker?.kommuner?.[best.id]) S.kommuner[best.id].misnoye = klem(S.kommuner[best.id].misnoye - 0.3, -2, 3);
+  overskrifter.splice(Math.min(2, overskrifter.length), 0, `Årets kommune: ${best.navn}`);
 }
 
 // Hva en ordfører uten spiller gjør. Brukes også som autopilot for ordfører-spillere som ikke rekker fristen.
@@ -1199,9 +1241,34 @@ export function ksVurder(M, S, mrd, oremerket = null) {
     const effektiv = mrd + (oremerket ? (passer ? 0.5 : -1) : 0);
     return { ...r, ja: effektiv >= r.krav - 0.5 };
   });
+  // Allianser stemmer samlet: flertallet (etter vekt) bestemmer for alle medlemmene.
+  const allianser = [];
+  for (const [id, medlemmer] of Object.entries(alliansMedlemmer(M, S))) {
+    const rader = liste.filter((r) => medlemmer.includes(r.id));
+    const v = rader.reduce((s, r) => s + r.vekt, 0);
+    const ja = rader.filter((r) => r.ja).reduce((s, r) => s + r.vekt, 0) >= v / 2;
+    for (const r of rader) { r.ja = ja; r.allianse = id; }
+    allianser.push({ id, navn: ALLIANSER[id].navn, antall: rader.length, ja });
+  }
   const tot = liste.reduce((s, r) => s + r.vekt, 0);
   const andelJa = liste.filter((r) => r.ja).reduce((s, r) => s + r.vekt, 0) / tot;
-  return { kommuner: liste, andelJa, enighet: andelJa > 0.5, mrd, oremerket };
+  return { kommuner: liste, andelJa, enighet: andelJa > 0.5, mrd, oremerket, allianser };
+}
+
+// Alliansene: ordførere med spiller kan starte eller bli med. Kommuner uten spiller av samme slag
+// slutter seg til når de er misfornøyde med staten. Uten spillere finnes ingen allianser.
+export const ALLIANSER = {
+  distrikt: { navn: 'Distriktsopprøret', kan: (k) => k.distrikt >= 0.6, tekst: 'Utkantkommunene står sammen i KS-forhandlingene.' },
+  storby: { navn: 'Storbyalliansen', kan: (k) => k.distrikt <= 0.2, tekst: 'De store byene står sammen i KS-forhandlingene.' },
+};
+export function alliansMedlemmer(M, S) {
+  const ut = {};
+  for (const [id, mennesker] of Object.entries(S.allianser || {})) {
+    if (!mennesker.length) continue;
+    ut[id] = M.kommuner.filter((k) => mennesker.includes(k.id)
+      || (!S.mennesker?.kommuner?.[k.id] && ALLIANSER[id].kan(k) && S.kommuner[k.id].misnoye > 0.3)).map((k) => k.id);
+  }
+  return ut;
 }
 
 function ksAvtale(M, S, mrd, oremerket, nyheter) {

@@ -7,7 +7,8 @@ import { lastModell } from './last.mjs';
 const modeller = { standard: lastModell(), alle: lastModell({ alle: true }) };
 const db = new DatabaseSync(':memory:');
 let tid = 1_000_000;
-const verden = new Spillverden(db, modeller, () => tid);
+const varsler = [];
+const verden = new Spillverden(db, modeller, () => tid, (emne, tekst) => varsler.push({ emne, tekst }));
 let feil = 0;
 const forvent = (navn, ok) => { if (!ok) { feil++; console.log('FEIL:', navn); } };
 
@@ -40,12 +41,21 @@ forvent('budsjett er låst i måned 1', !!verden.trekk(kode, vert.token, { t: 's
 forvent('ordfører i egen kommune', !verden.trekk(kode, bergen.token, { t: 'eiendomsskatt', kommune: 'oslo', promille: 5 }).feil
   && verden.status(kode, bergen.token).trekk.at(-1).kommune === 'bergen');
 
+// Varsler: FrP og statsministeren slår dem på. Emnet er hemmelig og vises ikke for andre.
+const frpEmne = verden.varsel(kode, frp.token, true).emne;
+const pmEmne = verden.varsel(kode, vert.token, true).emne;
+forvent('varsel-emne laget', /^primi-/.test(frpEmne) && varsler.some((v) => v.emne === frpEmne));
+forvent('andres emne er skjult', !JSON.stringify(verden.status(kode, frp.token).spillere).includes(pmEmne));
+
 // Klokken: alle klare → videre med en gang. Ellers ved fristen, med autopilot.
 for (const s of [vert, frp, bergen, tromsoe]) verden.klar(kode, s.token);
 forvent('alle klare gir måned 2', verden.status(kode, vert.token).runde.maned === 1);
 forvent('reformer åpne i måned 2', !verden.trekk(kode, vert.token, { t: 'reformTrinn', id: 'spak_co2', d: 1 }).feil);
 verden.trekk(kode, frp.token, { t: 'mistillit' });
+forvent('statsministeren varsles om mistillit', varsler.some((v) => v.emne === pmEmne && v.tekst.includes('mistillit')));
+forvent('FrP varsles ikke om egen mistillit', !varsler.some((v) => v.emne === frpEmne && v.tekst.includes('mistillit')));
 tid += 61_000; verden.tikkAlle();
+forvent('varsel om ny måned', varsler.some((v) => v.emne === frpEmne && v.tekst.startsWith('Måned 3')));
 const s2 = verden.status(kode, frp.token);
 forvent('fristen gir måned 3', s2.runde.maned === 2);
 forvent('autopilot for de som ikke var klare', s2.trekk.length > 0);
@@ -63,6 +73,20 @@ const slutt = verden.status(kode, vert.token);
 skifter = slutt.spillere.filter((s) => s.rolle === 'statsminister').length;
 console.log(`Spillet: ${slutt.antall} trekk, status ${slutt.spill.status}, regjering ${slutt.spill.regjering}. Statsminister nå: ${slutt.spillere.find((s) => s.rolle === 'statsminister')?.navn ?? 'autopiloten'}.`);
 forvent('spillet ble ferdig', slutt.spill.status === 'ferdig');
+forvent('avisen og valgnatten varsles', varsler.some((v) => v.tekst.startsWith('Avisen er ute')) && varsler.some((v) => v.tekst.startsWith('Valgnatt')));
+verden.varsel(kode, frp.token, false);
+forvent('varsler kan slås av', verden.status(kode, frp.token).meg.varsel === null);
+
+// Påminnelse i døgntempo: når en sjettedel av tiden er igjen, får de som ikke er klare beskjed.
+{
+  const v2 = verden.opprett({ navn: 'Dag', tempo: 'dag', regjering: 'h' });
+  const e2 = verden.varsel(v2.kode, v2.token, true).emne;
+  verden.start(v2.kode, v2.token);
+  tid += 21 * 3600e3; verden.tikkAlle();
+  forvent('påminnelse før fristen', varsler.some((v) => v.emne === e2 && v.tekst.includes('om 3 timer')));
+  const n = varsler.length; tid += 60e3; verden.tikkAlle();
+  forvent('bare én påminnelse', varsler.length === n);
+}
 
 // Omstart: en ny server med samme database bygger samme tilstand fra trekkene.
 const ny = new Spillverden(db, modeller, () => tid);

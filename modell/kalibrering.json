@@ -6,7 +6,7 @@
   "trendRetur": { "slitasje": 0.08 },
   "nyeSakerPerKvartal": [4, 6],
   "valgTerskel": 28,
-  "ettermale": { "robusthetPerProsent": 8 },
+  "ettermale": { "robusthetPerProsent": 10 },
   "kalender": { "plasser": 5, "maksOverbooking": 2 },
   "kapital": { "start": 10, "basis": 3, "maks": 15 },
   "graf": {

@@ -1,6 +1,6 @@
 # PriMi – multiplayer
 
-Status (v0.4): **flerspiller virker.** Opprett et spill under «Spill med andre», del lenken, velg plass i lobbyen og start. Serveren holder fasiten, og hver nettleser bygger samme tilstand fra frø og trekk.
+Status (v0.5): **flerspiller virker, med varsler på mobilen.** Opprett et spill under «Spill med andre», del lenken, velg plass i lobbyen og start. Serveren holder fasiten, og hver nettleser bygger samme tilstand fra frø og trekk.
 
 ## Beslutninger (2026-12-03)
 
@@ -29,6 +29,8 @@ Status (v0.4): **flerspiller virker.** Opprett et spill under «Spill med andre�
 | **Mistillit og regjeringsskifte** uten valg | trekk `mistillit`, `regjeringsskifte()` | `verktoy/opposisjon-test.mjs`: FrP feller Ap og vinner valget |
 | **Avstemning når kvartalet er over** når andre spillere sitter i Stortinget | `leggFrem` legger forslaget i `S.forslag` | Enspiller stemmer fortsatt med en gang |
 | **Alle 357 kommuner** med ekte tall fra SSB | `innhold/kommuner-alle.json` | Kan velges i lobbyen og ved nytt enspillerspill |
+| **Varsler på mobilen** via ntfy | `varsel/`, `Spillverden.varsel()` | Slås på i menyen. Testet mot ntfy.sh |
+| **Lobbyisme** og **allianser** for ordførerne, **Årets kommune** | trekk `lobby`, `allianse` | `verktoy/ordforer-test.mjs` |
 
 ## Tidsmodellen
 
@@ -67,11 +69,11 @@ Alt som finnes i enspiller. Vinner ved gjenvalg og godt ettermæle.
 ### Ordførere (én per kommune, 13 eller alle 357)
 - **Eiendomsskatt** 0–7 promille. Penger til kommunen, sinne hos huseierne.
 - **KS-krav**: hvor mye kommunen krever i vårens forhandlinger. Krever du for mye, faller avtalen, og alle taper.
-- **Lobbyisme** *(neste steg)*: send en sak rett i statsministerens innboks. Det koster ordførerens egen kapital.
+- **Lobbyisme** (måned 1, én gang i året): et PR-byrå legger saken «Lobbyister fra …» rett i statsministerens innboks med krav om ekstra penger. Byrået koster kommunen litt. Saken lages for alle kommuner, ikke bare profilkommunene.
 - **Partilojalitet** *(neste steg)*: ordførere fra et parti kan presse partiets stortingsgruppe i saker som treffer kommunen. Ordførerne blir dermed en maktfaktor for opposisjonslederne.
-- **Allianser** *(neste steg)*: ordførere kan gå sammen i KS-forhandlingene («Distriktsopprøret», «Storbyalliansen»).
-- **Sammenslåing** *(neste steg)*: to ordfører-spillere kan forhandle om å slå sammen kommunene. Den nye kommunen skal ha et navn, og navnet stemmes over.
-- Vinner ved fornøyde innbyggere, sunn økonomi og gjenvalg ved kommunevalget. Hvert år kåres «Årets kommune».
+- **Allianser** (måned 1 og 2): Distriktsopprøret (utkantkommuner) og Storbyalliansen (sentrale kommuner). Alle medlemmene stemmer likt i KS-forhandlingene, etter flertallet målt i vekt. Kommuner uten spiller av samme slag blir med av seg selv når de er misfornøyde med staten, så en allianse kan vokse til over hundre kommuner. Uten spillere finnes ingen allianser.
+- **Sammenslåing** *(ikke bygget)*: to ordfører-spillere kan forhandle om å slå sammen kommunene. Den nye kommunen skal ha et navn, og navnet stemmes over. Krever at kommunelista kan endres underveis, og det er en større ombygging.
+- Vinner ved fornøyde innbyggere, sunn økonomi og gjenvalg ved kommunevalget. Hvert år kåres **Årets kommune**: den som har kommet seg mest i løpet av året. En ordfører med spiller som vinner, får mer fornøyde innbyggere.
 
 ### Ekstra roller (ideer)
 - **Redaktør i Riksavisen**: velger forsiden blant ukens saker og kan publisere lekkasjer. Avgjør hva folk tror har skjedd.
@@ -101,7 +103,7 @@ Alt som finnes i enspiller. Vinner ved gjenvalg og godt ettermæle.
 - **Nettleseren** sender egne trekk og viser dem med en gang. Kommer andres trekk imellom, bygges tilstanden på nytt fra trekkene. Et fingeravtrykk av tilstanden avslører om nettleser og server er i utakt (for eksempel etter en ny versjon), og da lastes siden på nytt.
 - **Klokken:** serveren sjekker fristene hvert minutt (`skalVidere`). Ved frist kjører den autopiloten for dem som ikke er klare (`videre` gir listen) og simulerer når måned 3 er over.
 - **Utsnitt** *(ikke bygget)*: i dag får alle hele tilstanden, fordi nettleseren regner selv. Opposisjonen ser ikke innboksen i grensesnittet, men en teknisk spiller kan lese den. Godt nok mellom venner.
-- **Varsler** *(ikke bygget)*: web-push til mobilen når det er din tur, når fristen nærmer seg og når avisen er ute.
+- **Varsler:** gjennom ntfy. Hver spiller som slår på varsler, får et hemmelig emne og abonnerer i ntfy-appen eller på ntfy.sh i nettleseren. Spillserveren sender til varselkontoret (`primi-varsel`), som sender videre til ntfy.sh. Varsler kommer når spillet starter, når en ny måned starter (med forsiden når avisen er ute), når en sjettedel av fristen gjenstår (bare i døgn- og timetempo, til dem som ikke er klare), ved mistillit mot regjeringen og på valgnatten.
 - **Innlogging:** Cloudflare Access slipper bare inn dem du har gitt tilgang. Inne i spillet kjennes spillerne igjen på et hemmelig token per spill, som nettleseren får når den blir med. Ingen passord. Invitasjon skjer med en lenke.
 - **Sikkerhet:**
   - Servercontaineren sitter på et internt nett uten IP-adresse på verten. Den når verken internett, hjemmenettet eller verten, bare nginx (testet).
@@ -116,8 +118,8 @@ Alt som finnes i enspiller. Vinner ved gjenvalg og godt ettermæle.
 3. ✅ **Regjeringsskifte uten å avslutte spillet**: perioden fortsetter med ny statsminister, og staten overtas som den er.
 4. ✅ **Server, lobby og invitasjoner**: opprett spill, velg tempo, del lenke, velg plass.
 5. ✅ **Alle 357 kommuner** med ekte tall fra SSB.
-6. **Varsler** på mobilen (web-push) når fristen nærmer seg og avisen er ute.
-7. **Flere ordfører-trekk**: lobbyisme, allianser, sammenslåing og Årets kommune.
+6. ✅ **Varsler** på mobilen via ntfy.
+7. ✅ **Ordfører-trekk**: lobbyisme, allianser og Årets kommune. Sammenslåing gjenstår.
 8. **Ekstra roller**: redaktør, sentralbanksjef, KS-leder.
 9. **Bli med etter start**: i dag stenges lobbyen når spillet starter.
 

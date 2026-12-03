@@ -109,6 +109,57 @@
         { "id": "c", "tekst": "Folkeavstemning", "beskrivelse": "Utsetter saken et år. Svaret blir nei.",
           "kommune": { "misnoye": -0.2 } }
       ]
+    },
+    {
+      "id": "klobby",
+      "alle": true,
+      "tittel": "Lobbyister fra {kommune}",
+      "heat": 2,
+      "vekst": 0.5,
+      "tekst": "Ordføreren i {kommune} har leid inn et PR-byrå med tidligere statssekretærer. De har fått et møte, en kronikk i Riksavisen og en underskriftskampanje. Kravet er ekstra penger til {kommune}.",
+      "valg": [
+        {
+          "id": "a",
+          "tekst": "Gi {kommune} ekstra penger",
+          "beskrivelse": "Ordføreren jubler. De andre kommunene lærer at lobbyisme lønner seg.",
+          "engangs": "{lobby}",
+          "kommune": {
+            "okonomi": 0.6,
+            "misnoye": -0.8
+          },
+          "andre": {
+            "misnoye": 0.04
+          },
+          "overskrift": "Lobbyseier: {kommune} får ekstra penger av staten"
+        },
+        {
+          "id": "b",
+          "tekst": "Lov å se på det i neste budsjett",
+          "beskrivelse": "Koster ingenting nå. Ordføreren har hørt det før.",
+          "standard": true,
+          "kommune": {
+            "misnoye": 0.2
+          }
+        },
+        {
+          "id": "c",
+          "tekst": "Nei, alle kommuner behandles likt",
+          "beskrivelse": "Prinsippfast. Ordføreren går rett til lokalavisen, men de andre kommunene liker det.",
+          "kommune": {
+            "misnoye": 0.5
+          },
+          "andre": {
+            "misnoye": -0.03
+          },
+          "overskrift": "Statsministeren til {kommune}: Ingen særbehandling"
+        }
+      ],
+      "ignorert": [
+        {
+          "var": "mediestorm",
+          "v": 0.03
+        }
+      ]
     }
   ]
 }

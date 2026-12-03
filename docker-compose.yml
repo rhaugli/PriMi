@@ -34,6 +34,9 @@ services:
       - /tmp
     volumes:
       - primi-data:/data
+    environment:
+      PRIMI_VARSEL: http://primi-varsel:8082/
+      PRIMI_URL: https://primi.volleberg.no
     cap_drop:
       - ALL
     security_opt:
@@ -43,6 +46,27 @@ services:
     pids_limit: 64
     networks:
       - intern
+
+  # Varselkontoret: tar imot varsler fra primi-server og sender dem til ntfy.sh. Den eneste med vei ut.
+  primi-varsel:
+    build:
+      context: .
+      dockerfile: varsel/Dockerfile
+    container_name: primi-varsel
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    environment:
+      PRIMI_URL: https://primi.volleberg.no
+    networks:
+      - intern
+      - ut
 
 networks:
   # Eget nettverk uten NAT: containeren kan ta imot trafikk fra tunnelen, men ikke ringe ut
@@ -58,6 +82,11 @@ networks:
     driver_opts:
       com.docker.network.bridge.name: br-primi-int
       com.docker.network.bridge.inhibit_ipv4: "true"
+
+  # Vei ut til internett, bare for varselkontoret.
+  ut:
+    driver_opts:
+      com.docker.network.bridge.name: br-primi-ut
 
 volumes:
   # Flerspillerspillene (SQLite). Overlever nye versjoner av containeren.

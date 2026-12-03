@@ -288,3 +288,4 @@ button.aarsak:hover { border-color: var(--blekk); }
 .sektor b { text-align: right; font-weight: 500; font-family: var(--f-mono); font-size: 12px; }
 .sektor .stolpe { height: 8px; background: var(--flate-2); border-radius: 4px; overflow: hidden; display: block; }
 .sektor .stolpe i { display: block; height: 100%; background: var(--info); border-radius: 4px; }
+.steg { margin: 0; padding-left: 20px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }

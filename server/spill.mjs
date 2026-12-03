@@ -9,6 +9,13 @@ const KODETEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // uten 0/O og 1/I
 const MAKS_SPILLERE = 40;
 const MAKS_TREKK_BYTES = 1500;
 
+// Hvor lang tid som er igjen, til varslene: «om 24 timer», «om 10 minutter».
+function omTekst(ms) {
+  const min = Math.round(ms / 60000);
+  if (min >= 120) return `om ${Math.round(min / 60)} timer`;
+  return `om ${min} minutt${min === 1 ? '' : 'er'}`;
+}
+
 const kode = (n) => [...randomBytes(n)].map((b) => KODETEGN[b % KODETEGN.length]).join('');
 const nyttToken = () => randomBytes(24).toString('base64url');
 // Navn: vanlig tekst, maks 30 tegn. Vises alltid escapet i nettleseren.
@@ -16,10 +23,12 @@ const rensNavn = (t) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').
 
 export class Spillverden {
   // modeller: { standard: M, alle: M } fra kompiler. db: DatabaseSync.
-  constructor(db, modeller, klokke = () => Date.now()) {
+  // varsle(emne, tekst, kode): sender et varsel til mobilen (ntfy). Uten den sendes ingenting.
+  constructor(db, modeller, klokke = () => Date.now(), varsle = () => {}) {
     this.db = db;
     this.modeller = modeller;
     this.na = klokke;
+    this.varsle = varsle;
     this.cache = new Map();
     db.exec(`
       CREATE TABLE IF NOT EXISTS spill (kode TEXT PRIMARY KEY, data TEXT NOT NULL, status TEXT NOT NULL, endret INTEGER NOT NULL);
@@ -27,6 +36,8 @@ export class Spillverden {
       CREATE INDEX IF NOT EXISTS spillere_kode ON spillere(kode);
       CREATE TABLE IF NOT EXISTS trekk (kode TEXT NOT NULL, nr INTEGER NOT NULL, spiller TEXT NOT NULL, tid INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (kode, nr));
     `);
+    // Varsler kom i v0.5: emnet i ntfy per spiller (hemmelig, tilfeldig), eller null.
+    if (!db.prepare('PRAGMA table_info(spillere)').all().some((c) => c.name === 'varsel')) db.exec('ALTER TABLE spillere ADD COLUMN varsel TEXT');
   }
 
   // ---------- Lagring ----------
@@ -42,14 +53,20 @@ export class Spillverden {
       .run(rec.kode, JSON.stringify(rec), rec.status, rec.endret);
   }
   #spillere(k) {
-    return this.db.prepare('SELECT id, navn, plass FROM spillere WHERE kode = ? ORDER BY rowid').all(k).map((r) => ({ id: r.id, navn: r.navn, plass: JSON.parse(r.plass) }));
+    return this.db.prepare('SELECT id, navn, plass, varsel FROM spillere WHERE kode = ? ORDER BY rowid').all(k).map((r) => ({ id: r.id, navn: r.navn, plass: JSON.parse(r.plass), varsel: r.varsel }));
+  }
+  // Send samme varsel til spillerne som vil ha varsler. hvem: filter på spillerne.
+  #varsleAlle(k, tekst, hvem = () => true) {
+    for (const s of this.#spillere(k)) if (s.varsel && hvem(s)) {
+      try { this.varsle(s.varsel, tekst, k); } catch (e) { console.error('Varsel:', e.message); }
+    }
   }
   spiller(k, token) {
     if (typeof token !== 'string' || !token) return null;
-    const r = this.db.prepare('SELECT id, navn, plass FROM spillere WHERE kode = ? AND token = ?').get(k, token);
+    const r = this.db.prepare('SELECT id, navn, plass, varsel FROM spillere WHERE kode = ? AND token = ?').get(k, token);
     if (!r) return null;
     this.db.prepare('UPDATE spillere SET sist = ? WHERE token = ?').run(this.na(), token);
-    return { id: r.id, navn: r.navn, plass: JSON.parse(r.plass) };
+    return { id: r.id, navn: r.navn, plass: JSON.parse(r.plass), varsel: r.varsel };
   }
 
   // Spillet i minnet: posten, modellen, tilstanden og alle trekkene. Bygges fra trekkene ved behov.
@@ -159,7 +176,20 @@ export class Spillverden {
     g.S = motor.nyttSpill(g.M, g.rec.oppsett);
     g.trekk = [];
     this.#lagreRec(g.rec);
+    this.#varsleAlle(k, `Spillet har startet. Måned 1: ${MANEDER[0].navn.toLowerCase()}. Fristen går ut ${omTekst(TEMPO[g.rec.tempo].ms)}.`);
     return {};
+  }
+
+  // Slå varsler av eller på. Emnet i ntfy er tilfeldig og hemmelig, så bare du får varslene dine.
+  varsel(k, token, pa) {
+    const meg = this.spiller(k, token);
+    if (!meg) return { feil: 'Du er ikke med i spillet.' };
+    const emne = pa ? (meg.varsel || 'primi-' + randomBytes(18).toString('base64url')) : null;
+    this.db.prepare('UPDATE spillere SET varsel = ? WHERE token = ?').run(emne, token);
+    if (emne && !meg.varsel) {
+      try { this.varsle(emne, 'Varsler fra PriMi er slått på. Her kommer beskjed når en ny måned starter og når fristen nærmer seg.', k); } catch { /* sendes ikke */ }
+    }
+    return { emne };
   }
 
   // ---------- Under spillet ----------
@@ -178,6 +208,10 @@ export class Spillverden {
     const r = motor.utfor(g.M, g.S, rent);
     if (r?.feil) return { feil: r.feil };
     this.#leggTil(g, meg.id, rent);
+    if (rent.t === 'mistillit') {
+      const regj = motor.regjeringsParti(g.M, g.S).id;
+      this.#varsleAlle(k, `${g.M.ting.partier.find((p) => p.id === rent.parti).kort} har fremmet mistillitsforslag mot regjeringen. Avstemningen er når kvartalet er over.`, (s) => s.plass.parti === regj);
+    }
     this.#lagreRec(g.rec);
     return { ok: true };
   }
@@ -199,7 +233,17 @@ export class Spillverden {
     if (!g || g.rec.status !== 'igang') return false;
     const spillere = this.#spillere(k);
     const ider = spillere.map((s) => s.id);
-    if (!skalVidere(g.rec.runde, ider, this.na())) return false;
+    if (!skalVidere(g.rec.runde, ider, this.na())) {
+      // Påminnelse når en sjettedel av tiden er igjen, for dem som ikke er klare. Bare i de rolige tempoene.
+      const igjen = frist(g.rec.runde) - this.na();
+      if (!g.rec.runde.paaminnet && ['dag', 'time'].includes(g.rec.tempo) && igjen <= TEMPO[g.rec.tempo].ms / 6) {
+        g.rec.runde.paaminnet = true;
+        this.#lagreRec(g.rec);
+        this.#varsleAlle(k, `Fristen går ut ${omTekst(igjen)}. Trekker du ikke, gjør autopiloten det for deg.`, (s) => !g.rec.runde.klar[s.id]);
+        return true;
+      }
+      return false;
+    }
     const v = videre(g.rec.runde, ider, this.na());
     for (const s of spillere.filter((x) => v.autopilot.includes(x.id))) {
       for (const tr of motor.autopilot(g.M, g.S, this.rolle(g, s.plass))) this.#leggTil(g, 'auto:' + s.id, tr);
@@ -214,8 +258,13 @@ export class Spillverden {
       this.#leggTil(g, 'klokke', tr);
     }
     g.rec.runde = v.runde;
+    delete g.rec.runde.paaminnet;
     if (g.S.ferdig) g.rec.status = 'ferdig';
     this.#lagreRec(g.rec);
+    const m = MANEDER[v.runde.maned];
+    const forside = v.simuler ? g.S.logg.at(-1).overskrifter[0] : null;
+    this.#varsleAlle(k, g.S.ferdig ? 'Valgnatt! Perioden er over. Se hvordan det gikk.'
+      : `${forside ? `Avisen er ute: «${forside}». ` : ''}Måned ${v.runde.maned + 1}: ${m.navn.toLowerCase()}. Fristen går ut ${omTekst(TEMPO[g.rec.tempo].ms)}.`);
     return true;
   }
 
@@ -234,7 +283,7 @@ export class Spillverden {
     const r = g.rec;
     const ut = {
       spill: { kode: r.kode, status: r.status, tempo: r.tempo, tempoNavn: TEMPO[r.tempo].navn, regjering: g.S ? motor.regjeringsParti(g.M, g.S).id : r.regjering, alleKommuner: r.alleKommuner, vert: r.vert, versjon: r.versjon },
-      spillere: this.#spillere(k).map((s) => ({ ...s, klar: !!r.runde?.klar[s.id], rolle: this.rolle(g, s.plass).rolle })),
+      spillere: this.#spillere(k).map(({ varsel, ...s }) => ({ ...s, klar: !!r.runde?.klar[s.id], rolle: this.rolle(g, s.plass).rolle })),
       meg: meg ? { ...meg, rolle: this.rolle(g, meg.plass) } : null,
       na: this.na(),
     };

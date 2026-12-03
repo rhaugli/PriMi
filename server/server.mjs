@@ -20,9 +20,21 @@ function modell(alle) {
   });
 }
 
+// Varsler går via containeren primi-varsel, som er den eneste som når internett (ntfy.sh).
+// Selve spillserveren har ingen vei ut. Uten PRIMI_VARSEL sendes ingenting.
+const VARSEL = process.env.PRIMI_VARSEL;
+const ADRESSE = process.env.PRIMI_URL || 'https://primi.volleberg.no';
+function varsle(emne, tekst, kode) {
+  if (!VARSEL) return;
+  fetch(VARSEL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(5000),
+    body: JSON.stringify({ emne, tittel: `PriMi · spill ${kode}`, tekst, lenke: `${ADRESSE}/#spill=${kode}` }) })
+    .then((r) => { if (!r.ok) console.error('Varsel avvist:', r.status); })
+    .catch((e) => console.error('Varsel feilet:', e.message));
+}
+
 const db = new DatabaseSync(DB);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 2000;');
-const verden = new Spillverden(db, { standard: modell(false), alle: modell(true) });
+const verden = new Spillverden(db, { standard: modell(false), alle: modell(true) }, () => Date.now(), varsle);
 
 // Enkel fartsgrense per klient: 120 forespørsler i minuttet, 10 nye spill i timen.
 const bøtter = new Map();
@@ -88,6 +100,7 @@ const server = createServer(async (req, res) => {
       case 'start': r = verden.start(kode, token); break;
       case 'trekk': r = verden.trekk(kode, token, b.trekk); break;
       case 'klar': r = verden.klar(kode, token, b.klar !== false); break;
+      case 'varsel': r = verden.varsel(kode, token, b.pa !== false); break;
       default: return svar(res, 404, { feil: 'Finnes ikke.' });
     }
     if (r.feil) return svar(res, 400, r);

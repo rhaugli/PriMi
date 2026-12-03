@@ -11,10 +11,10 @@ export const TEMPO = {
 
 // Hva som skjer i hver måned. «tillatt» er trekkene som kan gjøres da. Simuleringen kjøres når måned 3 er over.
 export const MANEDER = [
-  { navn: 'Innboks og utspill', tekst: 'Nye saker kommer inn. Statsministeren tar eller delegerer dem. Opposisjonen kommer med utspill, og ordførerne sender krav.',
-    tillatt: ['velg', 'angre', 'utspill', 'krav', 'mistillit', 'kommuneKrav', 'eiendomsskatt'] },
+  { navn: 'Innboks og utspill', tekst: 'Nye saker kommer inn. Statsministeren tar eller delegerer dem. Opposisjonen kommer med utspill, og ordførerne sender krav og lobbyister.',
+    tillatt: ['velg', 'angre', 'utspill', 'krav', 'mistillit', 'kommuneKrav', 'eiendomsskatt', 'lobby', 'allianse'] },
   { navn: 'Forhandlinger', tekst: 'Budsjett, reformer og KS-forhandlinger. Partiene setter prisen for støtten sin og kan fremme mistillit.',
-    tillatt: ['velg', 'angre', 'spak', 'nullstill', 'budsjettAvtale', 'reformTrinn', 'reformAvtale', 'forkast', 'ksTilbud', 'kommuneKrav', 'eiendomsskatt', 'krav', 'mistillit', 'stem'] },
+    tillatt: ['velg', 'angre', 'spak', 'nullstill', 'budsjettAvtale', 'reformTrinn', 'reformAvtale', 'forkast', 'ksTilbud', 'kommuneKrav', 'eiendomsskatt', 'krav', 'mistillit', 'stem', 'allianse'] },
   { navn: 'Vedtak', tekst: 'Reformene legges frem, og partiene stemmer. Når måneden er over, telles stemmene, kvartalet avsluttes og avisen kommer.',
     tillatt: ['velg', 'angre', 'reformTrinn', 'reformAvtale', 'leggFrem', 'forkast', 'eiendomsskatt', 'stem'] },
 ];

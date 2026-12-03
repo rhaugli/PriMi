@@ -133,7 +133,7 @@ function avsender(sakId) {
   const kid = M.saker[sakId].kommuneId;
   if (kid) {
     const st = S.kommuner[kid];
-    return { navn: st.ordforer, tittel: `Ordfører i ${M.kommuneMap[kid].navn} (${partiKort(st.parti)})`, farge: partiFarge(st.parti) };
+    return { navn: ordforerNavn(kid), tittel: `Ordfører i ${M.kommuneMap[kid].navn} (${partiKort(st.parti)})`, farge: partiFarge(st.parti) };
   }
   const id = M.saker[sakId].avsender || R.avsendere[sakId] || 'statssekretar';
   return R.statsrader.find((s) => s.id === id) || R.statsrader.at(-1);
@@ -475,6 +475,7 @@ function ksPanel() {
         <span>${esc(k.navn)} <small class="noyt">${esc(partiKort(k.parti))}${k.parti === regj ? ', ditt parti' : ''}</small></span>
         <span class="noyt">krever ${nb(k.krav)}</span><span class="stemme ${k.ja ? 'ja' : 'nei'}">${k.ja ? 'Ja' : 'Nei'}</span></div>`).join('')}
       ${ksResten(r.kommuner)}
+      ${r.allianser.map((a) => `<p class="noyt" style="font-size:13px">🤝 ${esc(a.navn)}: ${a.antall} kommuner stemmer samlet ${a.ja ? 'ja' : 'nei'}.</p>`).join('')}
     </div>
     <button class="hoved" type="button" id="ks-legg">Legg frem tilbudet · 1 kapital</button>
   </div>`;
@@ -541,7 +542,9 @@ function kommuneDetaljer(id) {
   const saker = S.aktive.filter((a) => M.saker[a.id].kommuneId === id && a.parkertTil === undefined);
   const rad = (t, v) => `<tr><td>${t}</td><td>${v}</td></tr>`;
   const spiller = mp?.st?.spillere.find((s) => s.plass.kommune === id);
+  const pokaler = (S.aaretsKommune || []).filter((a) => a.id === id).map((a) => a.aar + 1);
   return `
+    ${pokaler.length ? `<p class="banner aapent">🏆 Årets kommune ${pokaler.map((a) => `år ${a}`).join(' og ')}</p>` : ''}
     ${k.tekst ? `<p>${esc(k.tekst)}</p>` : ''}
     <table class="regnskap">
       ${rad('Innbyggere', nb(k.innbyggere * 1000))}
@@ -809,7 +812,7 @@ function visStart(kanAvbryte = false) {
     <div class="skjema"><label for="parti-valg">Ditt parti</label>
       <select id="parti-valg">${PARTIER.map((p) => `<option>${esc(p)}</option>`).join('')}</select></div>
     <label class="avkrysning"><input type="checkbox" id="alle-kommuner"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner, med ekte regnskap fra SSB (ellers 13)</label>
-    <p class="noyt" style="font-size:13px">Versjon 0.4. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.5. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>`);
 }
@@ -819,10 +822,11 @@ function visMeny() {
     const lenke = `${location.origin}${location.pathname}#spill=${mp.kode}`;
     return aapneArk(`
       <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
-      <p>Du spiller flerspill ${esc(mp.kode)} som ${esc(plassNavn(mp.st.meg.plass).toLowerCase())}. Spillet lagres på serveren.</p>
+      <p>Du spiller flerspill ${esc(mp.kode)} som ${esc(plassNavn(mp.st.meg.plass).replace(/^\S+/, (o) => o.toLowerCase()))}. Spillet lagres på serveren.</p>
       <p class="seksjon-tittel">Med i spillet</p>
       <ul class="spillerliste">${mp.st.spillere.map((s) => `<li><b>${esc(s.navn)}</b>${s.klar ? ' ✓' : ''}<span>${esc(plassNavn(s.plass))}</span></li>`).join('')}</ul>
       <div class="lenkeboks"><code>${esc(lenke)}</code><button class="sekundaer" type="button" data-del="${esc(lenke)}">Del lenken</button></div>
+      ${varselHtml()}
       <button class="sekundaer" type="button" data-forlat>Tilbake til ditt eget spill</button>`);
   }
   aapneArk(`
@@ -880,6 +884,9 @@ function bindHendelser() {
     if (e.target.closest('#mistillit')) { if (!trekk({ t: 'mistillit' })?.feil) toast('Mistillitsforslaget er fremmet.'); return tegn(); }
     const es = e.target.closest('[data-eskatt]');
     if (es) { trekk({ t: 'eiendomsskatt', promille: S.kommuner[rolle().kommune].eiendomsskatt + +es.dataset.eskatt }); return tegn(); }
+    if (e.target.closest('#lobby')) { if (!trekk({ t: 'lobby' })?.feil) toast('Lobbyistene er på vei.'); return tegn(); }
+    const al = e.target.closest('[data-allianse]');
+    if (al) { trekk({ t: 'allianse', allianse: al.dataset.allianse || null }); return tegn(); }
     const kk = e.target.closest('[data-kskrav]');
     if (kk) { const id = rolle().kommune; trekk({ t: 'kommuneKrav', mrd: motor.ksKrav(M, S).find((x) => x.id === id).krav + +kk.dataset.kskrav }); return tegn(); }
     const tall = e.target.closest('[data-spor]');
@@ -934,7 +941,7 @@ function bindHendelser() {
   $('#ark').addEventListener('click', (e) => {
     const t = e.target;
     if (t === $('#ark')) return S ? lukkArk() : undefined;
-    if (t.closest('[data-forlat],[data-del],[data-mp-ny],[data-mp-aapne],[data-mp-opprett],[data-mp-bli-med],[data-mp-start]')) return flerKlikk(t);
+    if (t.closest('[data-forlat],[data-del],[data-kopier],[data-varsel],[data-mp-ny],[data-mp-aapne],[data-mp-opprett],[data-mp-bli-med],[data-mp-start]')) return flerKlikk(t);
     if (t.closest('[data-lukk]')) return lukkArk();
     const sp = t.closest('[data-spor]');
     if (sp) {
@@ -1067,7 +1074,8 @@ function brukStatus(st, bekreftet = null) {
   }
   if (forrigeStatus !== 'igang' && forrigeStatus !== 'ferdig') lukkArk();
   tegn();
-  if (S.kvartal > kvartal && !$('#ark').open) visAvis(S.logg.at(-1));
+  // Kvartalet er over: avisen kommer uansett hva som er åpent, for valgene er låst nå.
+  if (S.kvartal > kvartal) visAvis(S.logg.at(-1));
 }
 
 function gjenoppbygg() {
@@ -1256,7 +1264,38 @@ function tegnKommunen() {
       <span><b>${nb(krav)} mrd. kr</b> mer til kommunene</span>
       <button type="button" data-kskrav="1" ${krav >= 12 ? 'disabled' : ''} aria-label="Mer">›</button></div>
     <p class="hjelp">${ksApent ? 'Forhandlingene pågår nå. Statsministeren legger frem tilbudet sitt i måned 2.' : 'Forhandlingene er om våren.'} Får tilbudet ja fra kommuner med over halvparten av vekten, blir det enighet. Krever alle for mye, blir det brudd, og alle taper.</p>
+    ${alliansHtml(id)}
+    ${lobbyHtml(id)}
     ${kommuneDetaljer(id)}`;
+}
+
+function alliansHtml(id) {
+  const k = M.kommuneMap[id];
+  const mulige = Object.entries(motor.ALLIANSER).filter(([, a]) => a.kan(k));
+  if (!mulige.length) return '';
+  const med = Object.entries(S.allianser).find(([, l]) => l.includes(id))?.[0];
+  const medlemmer = motor.alliansMedlemmer(M, S);
+  return `<p class="seksjon-tittel">Allianse i KS-forhandlingene</p>
+    ${mulige.map(([aid, a]) => {
+      const spillere = S.allianser[aid].map((kid) => M.kommuneMap[kid].navn);
+      const alle = medlemmer[aid]?.length || 0;
+      return `<div class="forslag"><b>${esc(a.navn)}</b><p>${esc(a.tekst)} Alle medlemmene stemmer likt, etter flertallet. Misfornøyde kommuner av samme slag blir med av seg selv.</p>
+        <p class="noyt" style="font-size:13px">${spillere.length ? `Med nå: ${esc(spillere.join(', '))}${alle > spillere.length ? ` og ${alle - spillere.length} sinte kommuner til` : ''}.` : 'Ingen har startet alliansen ennå.'}</p>
+        ${med === aid ? `<button class="sekundaer" type="button" data-allianse="">Gå ut av ${esc(a.navn)}</button>`
+          : `<button class="hoved" type="button" data-allianse="${aid}">${spillere.length ? 'Bli med' : 'Start alliansen'}</button>`}</div>`;
+    }).join('')}`;
+}
+
+function lobbyHtml(id) {
+  const st = S.kommuner[id];
+  const sakId = `klobby@${id}`;
+  const venter = S.aktive.some((a) => a.id === sakId);
+  const neste = (st.lobbySist ?? -9) + 4;
+  return `<p class="seksjon-tittel">Lobbyisme</p>
+    <p>Lei inn et PR-byrå og havn rett i statsministerens innboks med krav om ekstra penger. Byrået koster kommunen litt, og du kan gjøre det én gang i året, i måned 1.</p>
+    ${venter ? '<p class="noyt">Saken ligger hos statsministeren nå.</p>'
+      : S.kvartal < neste ? `<p class="noyt">Neste mulighet: ${esc(motor.kvartalEtikett(M, neste).toLowerCase())}.</p>`
+      : '<button class="hoved" type="button" id="lobby">Send lobbyister til statsministeren</button>'}`;
 }
 
 // ---------- Lobby ----------
@@ -1275,6 +1314,21 @@ function visNyttFlerspill() {
     <p class="noyt" style="font-size:13px">Du blir statsminister. Du kan bytte plass i lobbyen før spillet starter.</p>
     <button class="hoved" type="button" data-mp-opprett>Opprett spill</button>
     ${mineFlerspillHtml()}`);
+}
+
+// Varsler på mobilen via ntfy: et hemmelig emne per spiller. Abonner i ntfy-appen eller på ntfy.sh i nettleseren.
+function varselHtml() {
+  const emne = mp.st.meg?.varsel;
+  if (!emne) return `<p class="seksjon-tittel">Varsler på mobilen</p>
+    <p>Få beskjed når en ny måned starter, når fristen nærmer seg, og når avisen er ute. Varslene sendes gjennom den gratis appen ntfy.</p>
+    <button class="hoved" type="button" data-varsel="pa">Slå på varsler</button>`;
+  const url = `https://ntfy.sh/${emne}`;
+  return `<p class="seksjon-tittel">Varsler på mobilen · på</p>
+    <ol class="steg"><li>Installer appen <b>ntfy</b> fra App Store eller Google Play.</li>
+      <li>Trykk «+» i appen og abonner på emnet under. Behold serveren ntfy.sh.</li></ol>
+    <div class="lenkeboks"><code>${esc(emne)}</code><button class="sekundaer" type="button" data-kopier="${esc(emne)}">Kopier</button></div>
+    <p class="noyt" style="font-size:13px">Uten app: åpne <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a> og tillat varsler i nettleseren. Emnet er hemmelig. Den som kjenner det, kan lese varslene dine, men de inneholder bare spillkoden og hva som skjer.</p>
+    <button class="sekundaer" type="button" data-varsel="av">Slå av varsler</button>`;
 }
 
 function mineFlerspillHtml() {
@@ -1335,6 +1389,22 @@ function visLobby() {
 
 async function flerKlikk(t) {
   if (t.closest('[data-forlat]')) return forlatFlerspill();
+  const kopi = t.closest('[data-kopier]');
+  if (kopi) {
+    try { await navigator.clipboard.writeText(kopi.dataset.kopier); toast('Kopiert.'); } catch { toast('Kunne ikke kopiere. Merk teksten og kopier selv.'); }
+    return true;
+  }
+  const vars = t.closest('[data-varsel]');
+  if (vars) {
+    iKo(async () => {
+      const r = await fler.handling(mp.kode, mp.token, 'varsel', { pa: vars.dataset.varsel === 'pa', fra: mp.trekk.length });
+      if (r.feil) return toast(r.feil);
+      brukStatus(r.status);
+      visMeny();
+      if (r.emne) toast('Varsler er på. Abonner på emnet i ntfy.');
+    });
+    return true;
+  }
   const del = t.closest('[data-del]');
   if (del) {
     const url = del.dataset.del;

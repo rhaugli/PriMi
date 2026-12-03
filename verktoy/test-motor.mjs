@@ -155,3 +155,7 @@ if (dominerer) {
 // Opposisjonen spiller selv: krav, stemmer, mistillit og regjeringsskifte.
 console.log('\nOpposisjonen:');
 await import('./opposisjon-test.mjs');
+
+// Ordførerne spiller selv: lobbyisme, allianser og Årets kommune.
+console.log('\nOrdførerne:');
+await import('./ordforer-test.mjs');

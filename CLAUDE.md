@@ -15,11 +15,11 @@ node verktoy/test-motor.mjs
 node verktoy/server-test.mjs
 ```
 
-Andre verktøy i `verktoy/`: `opposisjon-test.mjs`, `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`, `husholdning-test.mjs`, `kommune-test.mjs`, `hent-kommuner.mjs` (henter SSB-tallene på nytt). Flerspiller: MULTIPLAYER.md. Lokal server: `node verktoy/server.mjs` (port 8080, bare filer). Flerspillerserveren er `node server/server.mjs` (port 8081, bak nginx på /api/).
+Andre verktøy i `verktoy/`: `opposisjon-test.mjs`, `ordforer-test.mjs`, `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`, `husholdning-test.mjs`, `kommune-test.mjs`, `hent-kommuner.mjs` (henter SSB-tallene på nytt). Flerspiller: MULTIPLAYER.md. Lokal server: `node verktoy/server.mjs` (port 8080, bare filer). Flerspillerserveren er `node server/server.mjs` (port 8081, bak nginx på /api/).
 
 ## Publisering
 
-Spillet kjører som containerne `primi` (nginx, statiske filer, videresender /api/) og `primi-server` (flerspiller, SQLite i volumet `primi-data`) i `/opt/primi` på docker-maskinen 10.0.0.10, port 8080. Publiser fra denne mappen med Bash:
+Spillet kjører som containerne `primi` (nginx, statiske filer, videresender /api/), `primi-server` (flerspiller, SQLite i volumet `primi-data`) og `primi-varsel` (sender varsler til ntfy.sh, den eneste med vei ut) i `/opt/primi` på docker-maskinen 10.0.0.10, port 8080. Publiser fra denne mappen med Bash:
 
 ```
 tar -cf - --exclude=.git --exclude=node_modules --exclude=data . | /c/Windows/System32/OpenSSH/ssh.exe -o BatchMode=yes rhaugli@10.0.0.10 'tar -xf - -C /opt/primi && cd /opt/primi && docker compose up -d --build'

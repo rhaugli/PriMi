@@ -1,0 +1,14 @@
+services:
+  primi:
+    build: .
+    container_name: primi
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    mem_limit: 32m
+    cpus: 0.25

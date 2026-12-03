@@ -1,0 +1,2952 @@
+{
+ "beskrivelse": "Saker som kan dukke opp når som helst. Trekkes med vekt hvert kvartal. Alle har utløp: hvis du ikke bestemmer deg, gjør noen andre det.",
+ "saker": [
+  {
+   "id": "matpriser",
+   "avsender": "naering",
+   "tittel": "Matprisene har økt 8 %",
+   "tilfeldig": true,
+   "vekt": 1.2,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Dagligvarekjedene melder rekordoverskudd samtidig som folk betaler mer for brød og melk. Forbrukerrådet krever svar.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "opplevd_okonomi",
+      "v": -0.3,
+      "q": 2
+     }
+    ],
+    "overskrift": "Matprisene fortsetter å stige. Regjeringen tier"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Kutt matmomsen med 5 prosentpoeng",
+     "beskrivelse": "Koster rundt 15 mrd. kr i året. Butikkene kan beholde noe av kuttet selv.",
+     "kapital": 1,
+     "spak": {
+      "spak_matmoms": -5
+     },
+     "effekter": [
+      {
+       "var": "opplevd_okonomi",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Matmomsen kuttes! Vil kjedene sende kuttet videre til kundene?"
+    },
+    {
+     "id": "b",
+     "tekst": "Konkurransetilsynet skal granske kjedene",
+     "beskrivelse": "Billig og langsomt.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.05,
+     "effekter": [
+      {
+       "var": "matpris",
+       "v": -0.3,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Konkurransetilsynet skal se på matkjedene"
+    },
+    {
+     "id": "c",
+     "tekst": "Innfør makspriser på basisvarer",
+     "beskrivelse": "Effektivt nå. Bøndene og butikkene raser.",
+     "kapital": 2,
+     "effekter": [
+      {
+       "var": "matpris",
+       "v": -0.6,
+       "q": 4
+      },
+      {
+       "var": "landbruk",
+       "v": -0.3,
+       "q": 4
+      },
+      {
+       "var": "bondeoppror",
+       "v": 0.4,
+       "q": 2
+      }
+     ],
+     "overskrift": "Makspris på melk og brød: – Sovjet-tilstander, sier NHO"
+    }
+   ]
+  },
+  {
+   "id": "ferje",
+   "avsender": "samferdsel",
+   "tittel": "Ferjeprisene øker 20 %",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Ferjeselskapene viser til drivstoff og lønn. På øyene snakker folk om å flytte.",
+   "utlop": {
+    "kvartaler": 3,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Gratis ferje for småsamfunn",
+     "beskrivelse": "Rundt 0,8 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 0.8,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "sentralisering",
+       "v": -0.2,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Gratis ferje! Øyfolket jubler, bypendlerne undrer"
+    },
+    {
+     "id": "b",
+     "tekst": "Staten tar halve økningen",
+     "beskrivelse": "Et kompromiss.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 0.3,
+     "kostQ": -1,
+     "overskrift": "Staten demper ferjeprisene"
+    },
+    {
+     "id": "c",
+     "tekst": "La prisene stige",
+     "beskrivelse": "Ferjene skal ikke subsidieres mer.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.3,
+       "q": 4
+      },
+      {
+       "var": "sentralisering",
+       "v": 0.1,
+       "q": 8
+      }
+     ],
+     "overskrift": "Ferjeprisene opp 20 %. – Byfolk forstår ikke hvordan vi lever"
+    }
+   ]
+  },
+  {
+   "id": "parkering",
+   "avsender": "helse",
+   "tittel": "Sykehusparkering: 400 kr døgnet",
+   "tilfeldig": true,
+   "vekt": 0.7,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.5,
+   "tekst": "En kreftpasient har lagt ut parkeringsbøtene sine på Facebook. 40 000 delinger på ett døgn.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Gratis parkering for pasienter",
+     "beskrivelse": "0,4 mrd. kr i året.",
+     "kapital": 0,
+     "kostAar": 0.4,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_helse",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Gratis sykehusparkering for pasienter"
+    },
+    {
+     "id": "b",
+     "tekst": "Makspris på 100 kroner",
+     "beskrivelse": "Helseforetakene taper inntekter.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 0.15,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_helse",
+       "v": 0.15,
+       "q": 4
+      }
+     ],
+     "overskrift": "Sykehusparkering får makspris"
+    },
+    {
+     "id": "c",
+     "tekst": "Det er helseforetakets sak",
+     "beskrivelse": "Prinsipielt riktig. Ser dårlig ut.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "mediestorm",
+       "v": 0.4,
+       "q": 1
+      },
+      {
+       "var": "opplevd_helse",
+       "v": -0.2,
+       "q": 2
+      }
+     ],
+     "overskrift": "Helseministeren om parkeringsbøtene: – Ikke mitt ansvar"
+    }
+   ]
+  },
+  {
+   "id": "datasenter",
+   "avsender": "naering",
+   "tittel": "Techgigant vil bygge datasenter",
+   "tilfeldig": true,
+   "vekt": 0.8,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Selskapet lover 400 arbeidsplasser og vil bruke like mye strøm som Bergen. De ønsker strømrabatt og svar innen fredag.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Ja, med strømrabatt",
+     "beskrivelse": "Jobber nå. Strømprisen for alle andre stiger.",
+     "kapital": 1,
+     "kostAar": 0.3,
+     "kostQ": 12,
+     "effekter": [
+      {
+       "var": "stromforbruk",
+       "v": 0.5,
+       "q": -1
+      },
+      {
+       "var": "sysselsetting",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "investeringer",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Datasenteret kommer: 400 jobber og strøm som en hel by"
+    },
+    {
+     "id": "b",
+     "tekst": "Ja, men uten rabatt",
+     "beskrivelse": "Kanskje sier de nei.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "stromforbruk",
+       "v": 0.25,
+       "q": -1
+      },
+      {
+       "var": "investeringer",
+       "v": 0.15,
+       "q": 4
+      }
+     ],
+     "overskrift": "Datasenteret kommer, men betaler full pris"
+    },
+    {
+     "id": "c",
+     "tekst": "Nei takk",
+     "beskrivelse": "Strømmen trengs til andre ting.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "nyetableringer",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Techgiganten velger Sverige"
+    }
+   ]
+  },
+  {
+   "id": "elbilregning",
+   "avsender": "finans",
+   "tittel": "Elbilfordelene koster milliarder",
+   "tilfeldig": true,
+   "vekt": 0.8,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Finansdepartementet: Momsfritaket for elbiler koster staten rundt 10 milliarder i året, og de fleste pengene går til husholdninger med høy inntekt.",
+   "utlop": {
+    "kvartaler": 3,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Fjern momsfritaket",
+     "beskrivelse": "Gir 8 mrd. kr i året. Elbilsalget faller.",
+     "kapital": 2,
+     "kostAar": -8,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "spak_elbil",
+       "v": -1,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.2,
+       "q": 2
+      },
+      {
+       "var": "protestparti",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Elbilmomsen kommer. Bilforhandlerne i sjokk"
+    },
+    {
+     "id": "b",
+     "tekst": "Trapp ned over fire år",
+     "beskrivelse": "Forutsigbart.",
+     "kapital": 1,
+     "standard": true,
+     "kostAar": -3,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "spak_elbil",
+       "v": -0.4,
+       "q": -1
+      }
+     ],
+     "overskrift": "Elbilfordelene trappes gradvis ned"
+    },
+    {
+     "id": "c",
+     "tekst": "Behold fordelene",
+     "beskrivelse": "Klimaet først.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "spak_elbil",
+       "v": 0.2,
+       "q": 8
+      }
+     ],
+     "overskrift": "Elbilfordelene består. Avgiftshullet vokser"
+    }
+   ]
+  },
+  {
+   "id": "sykelonn",
+   "avsender": "arbeid",
+   "tittel": "NHO vil kutte i sykelønnen",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Sykefraværet er rekordhøyt. NHO krever karensdag. LO truer med politisk streik.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Innfør én karensdag",
+     "beskrivelse": "Sparer rundt 3 mrd. kr. Fagbevegelsen går til streik.",
+     "kapital": 2,
+     "kostAar": -3,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "sykefravaer",
+       "v": -0.5,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.5,
+       "q": 4
+      },
+      {
+       "var": "streik",
+       "v": 0.8,
+       "q": 2
+      }
+     ],
+     "overskrift": "Karensdag innført. Politisk streik i hele landet"
+    },
+    {
+     "id": "b",
+     "tekst": "Ny IA-avtale med partene",
+     "beskrivelse": "Samarbeid i stedet for kutt.",
+     "kapital": 1,
+     "standard": true,
+     "engangs": 0.2,
+     "effekter": [
+      {
+       "var": "sykefravaer",
+       "v": -0.25,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Ny IA-avtale: alle skal få ned sykefraværet"
+    },
+    {
+     "id": "c",
+     "tekst": "Avvis kravet",
+     "beskrivelse": "Sykelønnsordningen står.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "kostnadsniva",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Sykelønnen urørt. NHO: – Regjeringen sover"
+    }
+   ]
+  },
+  {
+   "id": "pensjonister",
+   "avsender": "arbeid",
+   "tittel": "Pensjonistene demonstrerer",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "3 000 pensjonister foran Stortinget. Pensjonene har økt mindre enn prisene i tre år på rad.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Pensjonene skal følge lønnsveksten",
+     "beskrivelse": "Rundt 6 mrd. kr i året, og mer over tid.",
+     "kapital": 1,
+     "kostAar": 6,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.4,
+       "q": 4
+      },
+      {
+       "var": "fattigdom",
+       "v": -0.2,
+       "q": -1
+      }
+     ],
+     "overskrift": "Seier for pensjonistene: pensjonene skal følge lønna"
+    },
+    {
+     "id": "b",
+     "tekst": "Engangsutbetaling på 5 000 kroner",
+     "beskrivelse": "4,5 mrd. kr én gang.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 4.5,
+     "effekter": [
+      {
+       "var": "opplevd_okonomi",
+       "v": 0.3,
+       "q": 2
+      }
+     ],
+     "overskrift": "5 000 kroner til alle pensjonister. – En valgkampgave"
+    },
+    {
+     "id": "c",
+     "tekst": "Reglene står",
+     "beskrivelse": "Pensjonssystemet må være bærekraftig.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "protestparti",
+       "v": 0.3,
+       "q": 4
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Pensjonistpartiet vokser"
+    }
+   ]
+  },
+  {
+   "id": "lensmann",
+   "avsender": "justis",
+   "tittel": "Politiet legger ned 20 lensmannskontor",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Politidirektoratet vil samle ressursene i byene. Nærmeste politi blir to timer unna for mange.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Stopp nedleggelsene",
+     "beskrivelse": "0,4 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 0.4,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "trygghet",
+       "v": 0.3,
+       "q": 4
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Lensmannskontorene reddet"
+    },
+    {
+     "id": "b",
+     "tekst": "Mobile politipatruljer",
+     "beskrivelse": "Politibiler i stedet for kontorer.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 0.1,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "trygghet",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Lensmannen blir til en bil"
+    },
+    {
+     "id": "c",
+     "tekst": "La politiet bestemme",
+     "beskrivelse": "Fagfolkene vet best.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "trygghet",
+       "v": -0.3,
+       "q": 4
+      },
+      {
+       "var": "protestparti",
+       "v": 0.2,
+       "q": 4
+      },
+      {
+       "var": "sentralisering",
+       "v": 0.1,
+       "q": 8
+      }
+     ],
+     "overskrift": "20 lensmannskontor stenger. – Vi må ringe 112 og vente"
+    }
+   ]
+  },
+  {
+   "id": "lekkasje",
+   "avsender": "statssekretar",
+   "tittel": "Lekkasje fra regjeringskonferansen",
+   "tilfeldig": true,
+   "vekt": 0.8,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Dagbladet har fått tak i et internt notat om budsjettkutt. Alt tyder på at det kom fra koalisjonspartneren.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Finn ut hvem som lekket",
+     "beskrivelse": "Tillit er viktig. Det er også fred i regjeringen.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "koalisjon",
+       "v": -0.5,
+       "q": 4
+      },
+      {
+       "var": "partiro",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Lekkasjejakt i regjeringen. Partnerne rasende"
+    },
+    {
+     "id": "b",
+     "tekst": "Ikke kommenter",
+     "beskrivelse": "Saken dør av seg selv. Kanskje.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "mediestorm",
+       "v": 0.3,
+       "q": 1
+      }
+     ],
+     "overskrift": "Hemmelig notat: Regjeringen vurderer kutt"
+    },
+    {
+     "id": "c",
+     "tekst": "Krisemøte med partnerne",
+     "beskrivelse": "Rydd opp internt.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "koalisjon",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Krisemøte i regjeringen. Pizza bestilt kl. 02"
+    }
+   ]
+  },
+  {
+   "id": "oljevarsel",
+   "avsender": "finans",
+   "tittel": "Sentralbanksjefen advarer mot oljepengebruken",
+   "trigger": {
+    "spak": "spak_oljepenger",
+    "over": 3
+   },
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "I sin årstale advarer sentralbanksjefen mot at regjeringen bruker mer enn handlingsregelen tillater. Renten kan bli høyere enn ellers.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Strammer inn: tilbake mot 3 %",
+     "beskrivelse": "Oljepengebruken senkes med 0,3 prosentpoeng.",
+     "kapital": 1,
+     "spak": {
+      "spak_oljepenger": -0.3
+     },
+     "effekter": [
+      {
+       "var": "handlingsregel",
+       "v": 0.4,
+       "q": 8
+      }
+     ],
+     "overskrift": "Regjeringen lytter til Norges Bank og strammer inn"
+    },
+    {
+     "id": "b",
+     "tekst": "Avvis advarselen",
+     "beskrivelse": "Velgerne trenger pengene nå.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "handlingsregel",
+       "v": -0.5,
+       "q": 8
+      },
+      {
+       "var": "kronekurs",
+       "v": -0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Statsministeren avviser Norges Bank. Kronen svekkes"
+    }
+   ]
+  },
+  {
+   "id": "fartsgrense",
+   "avsender": "samferdsel",
+   "tittel": "Bilistforbundet vil ha 130 km/t",
+   "tilfeldig": true,
+   "vekt": 0.6,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.3,
+   "tekst": "«Sverige har 120. Tyskland har ingen grense. Vi har 110 og elg.» Underskriftskampanjen har 200 000 navn.",
+   "utlop": {
+    "kvartaler": 3,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Ja til 130 km/t",
+     "beskrivelse": "Populært, raskere. Flere alvorlige ulykker.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "ulykker",
+       "v": 0.3,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.2,
+       "q": 4
+      },
+      {
+       "var": "utslipp",
+       "v": 0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "130 km/t på motorveiene! Elgen er ikke informert"
+    },
+    {
+     "id": "b",
+     "tekst": "Prøveprosjekt på én strekning",
+     "beskrivelse": "Vi tester.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.02,
+     "effekter": [
+      {
+       "var": "ulykker",
+       "v": 0.05,
+       "q": 8
+      }
+     ],
+     "overskrift": "130 km/t prøves på én strekning"
+    },
+    {
+     "id": "c",
+     "tekst": "Nei",
+     "beskrivelse": "Fart dreper.",
+     "kapital": 0,
+     "overskrift": "Fartsgrensen står. Bilistforbundet: – Formynderstaten"
+    }
+   ]
+  },
+  {
+   "id": "snokaos",
+   "avsender": "samferdsel",
+   "tittel": "Snøkaos: hovedveiene stengt",
+   "tilfeldig": true,
+   "sesong": [
+    0
+   ],
+   "vekt": 1.5,
+   "fra": 1,
+   "gjentas": 4,
+   "heat": 3,
+   "vekst": 0.5,
+   "tekst": "Vinterens verste uvær. Brøyteentreprenøren har gått konkurs, og E6 er stengt i to døgn.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Krisemidler til brøyting",
+     "beskrivelse": "0,5 mrd. kr.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.5,
+     "effekter": [
+      {
+       "var": "tillit",
+       "v": 0.1,
+       "q": 2
+      }
+     ],
+     "overskrift": "Ekstra millioner til brøyting"
+    },
+    {
+     "id": "b",
+     "tekst": "Kritiser entreprenøren",
+     "beskrivelse": "Det var ikke vår feil.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "tillit",
+       "v": -0.1,
+       "q": 2
+      },
+      {
+       "var": "etterslep",
+       "v": 0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "Samferdselsministeren: – Snøen kom overraskende på"
+    },
+    {
+     "id": "c",
+     "tekst": "Gjenoppta statlig brøyting",
+     "beskrivelse": "Vegvesenet tar det selv igjen.",
+     "kapital": 1,
+     "kostAar": 0.6,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "byrakrati",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "tillit",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Staten skal brøyte selv igjen. Konkurranseutsettingen reverseres"
+    }
+   ]
+  },
+  {
+   "id": "pendlerbolig",
+   "avsender": "pressesjef",
+   "tittel": "Statsråd med pendlerbolig 4 km hjemmefra",
+   "tilfeldig": true,
+   "vekt": 0.7,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 3,
+   "vekst": 0.5,
+   "tekst": "VG har avslørt at en av statsrådene dine har fått gratis pendlerbolig i Oslo, selv om hen bor 4 km unna. Pressesjefen trenger en linje innen en time.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Statsråden betaler tilbake",
+     "beskrivelse": "Beklager og betaler.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "skandaler",
+       "v": 0.3,
+       "q": 1
+      }
+     ],
+     "overskrift": "Statsråden betaler tilbake 180 000 kr"
+    },
+    {
+     "id": "b",
+     "tekst": "Statsråden går av",
+     "beskrivelse": "Null toleranse.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "partiro",
+       "v": -0.3,
+       "q": 4
+      },
+      {
+       "var": "tillit",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Statsråden går etter pendlerbolig-saken"
+    },
+    {
+     "id": "c",
+     "tekst": "«Det var innenfor reglene»",
+     "beskrivelse": "Teknisk sett riktig.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "skandaler",
+       "v": 0.8,
+       "q": 2
+      },
+      {
+       "var": "tillit",
+       "v": -0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "– Innenfor reglene, sier statsministeren. Folket er uenig"
+    }
+   ]
+  },
+  {
+   "id": "havbruk",
+   "avsender": "naering",
+   "tittel": "Oppdretterne truer med å flytte ut",
+   "tilfeldig": true,
+   "vekt": 0.8,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Lakseselskapene sier grunnrenteskatten gjør Norge ulønnsomt. Kystkommunene er bekymret for arbeidsplassene.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Senk grunnrenteskatten på havbruk",
+     "beskrivelse": "Koster 2 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "investeringer",
+       "v": 0.2,
+       "q": 8
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Skattekutt for lakseeierne. – Gave til milliardærene"
+    },
+    {
+     "id": "b",
+     "tekst": "Hold kursen",
+     "beskrivelse": "Fellesskapet eier havet.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "utflagging",
+       "v": 0.2,
+       "q": 8
+      },
+      {
+       "var": "kapitalflukt",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Laksegründer flytter til Sveits. Fisken blir igjen"
+    },
+    {
+     "id": "c",
+     "tekst": "Mer av skatten til vertskommunene",
+     "beskrivelse": "Kystkommunene får en større del.",
+     "kapital": 0,
+     "kostAar": 1,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "kommuneokonomi",
+       "v": 0.3,
+       "q": -1
+      },
+      {
+       "var": "sentralisering",
+       "v": -0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "Kystkommunene får mer av lakseskatten"
+    }
+   ]
+  },
+  {
+   "id": "gruve",
+   "avsender": "klima",
+   "tittel": "Gruve vil dumpe avfall i fjorden",
+   "tilfeldig": true,
+   "vekt": 0.7,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Et gruveselskap vil hente ut mineraler til batterier og deponere avgangsmassene i fjorden. 200 jobber står mot fiskerne og miljøbevegelsen.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "a"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Ja til gruva",
+     "beskrivelse": "Jobber og grønne mineraler.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "sysselsetting",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "eksport",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.8,
+       "q": 2
+      }
+     ],
+     "overskrift": "Gruva godkjent. Aktivister lenker seg til gravemaskinene"
+    },
+    {
+     "id": "b",
+     "tekst": "Nei til gruva",
+     "beskrivelse": "Fjorden er viktigere.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "sentralisering",
+       "v": 0.1,
+       "q": 8
+      },
+      {
+       "var": "miljoprotest",
+       "v": -0.2,
+       "q": 2
+      }
+     ],
+     "overskrift": "Nei til gruva. Ordføreren: – De ofret bygda vår"
+    },
+    {
+     "id": "c",
+     "tekst": "Ja, med strenge miljøkrav",
+     "beskrivelse": "Dyrere for selskapet. Kanskje drar de.",
+     "kapital": 1,
+     "standard": true,
+     "engangs": 0.05,
+     "effekter": [
+      {
+       "var": "eksport",
+       "v": 0.05,
+       "q": -1
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.3,
+       "q": 2
+      }
+     ],
+     "overskrift": "Gruva får ja, men med strenge krav"
+    }
+   ]
+  },
+  {
+   "id": "ungeledige",
+   "avsender": "arbeid",
+   "tittel": "30 000 unge verken i jobb eller utdanning",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.3,
+   "tekst": "Ny rapport: Stadig flere unge faller utenfor. Mange av dem sliter psykisk.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "ungdomshelse",
+      "v": 0.3,
+      "q": 4
+     },
+     {
+      "var": "ufore",
+      "v": 0.1,
+      "q": -1
+     }
+    ],
+    "overskrift": "Rekordmange unge på uføretrygd"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Jobbgaranti for unge",
+     "beskrivelse": "Alle under 25 får tilbud om jobb eller skole. 2 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "ledighet",
+       "v": -0.1,
+       "q": -1
+      },
+      {
+       "var": "ungdomshelse",
+       "v": -0.2,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "frafall",
+       "v": -0.2,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Jobbgaranti for alle unge"
+    },
+    {
+     "id": "b",
+     "tekst": "Høyere lærlingtilskudd",
+     "beskrivelse": "Bedriftene skal ta inn flere lærlinger.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 0.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "frafall",
+       "v": -0.2,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Flere lærlingplasser på vei"
+    },
+    {
+     "id": "c",
+     "tekst": "NAV skal følge dem tettere",
+     "beskrivelse": "Flere veiledere.",
+     "kapital": 0,
+     "engangs": 0.1,
+     "effekter": [
+      {
+       "var": "byrakrati",
+       "v": 0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "NAV ansetter 300 ungdomsveiledere"
+    }
+   ]
+  },
+  {
+   "id": "sykehjem",
+   "avsender": "kommunal",
+   "tittel": "3 000 venter på sykehjemsplass",
+   "tilfeldig": true,
+   "kommune": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Eldre blir liggende på sykehus fordi kommunen ikke har plass. Pårørende er sykmeldt for å stelle sine egne foreldre.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "opplevd_helse",
+      "v": -0.3,
+      "q": 4
+     },
+     {
+      "var": "eldreomsorg",
+      "v": -0.2,
+      "q": 4
+     }
+    ],
+    "overskrift": "Sykehjemskøen vokser. – Mor døde mens hun ventet"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Statlig sykehjemsløft",
+     "beskrivelse": "3 mrd. kr i året til nye plasser.",
+     "kapital": 1,
+     "kostAar": 3,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "eldreomsorg",
+       "v": 0.6,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Tusenvis av nye sykehjemsplasser"
+    },
+    {
+     "id": "b",
+     "tekst": "Velferdsteknologi",
+     "beskrivelse": "Sensorer, skjermbesøk og robotseler.",
+     "kapital": 0,
+     "engangs": 1,
+     "effekter": [
+      {
+       "var": "eldreomsorg",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "mediestorm",
+       "v": 0.2,
+       "q": 1
+      }
+     ],
+     "overskrift": "Bestemor får en robotsel"
+    },
+    {
+     "id": "c",
+     "tekst": "Mer hjemmetjeneste",
+     "beskrivelse": "Flere skal bo hjemme lenger.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 1,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "eldreomsorg",
+       "v": 0.3,
+       "q": -1,
+       "etter": 1
+      }
+     ],
+     "overskrift": "Satsing på hjemmetjenesten"
+    }
+   ]
+  },
+  {
+   "id": "barnehage",
+   "avsender": "kommunal",
+   "tittel": "Barnehageprisen øker",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Småbarnsforeldre i hele landet får et brev om at barnehageprisen øker med 400 kroner i måneden.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "opplevd_okonomi",
+      "v": -0.2,
+      "q": 4
+     }
+    ],
+    "overskrift": "Barnehageprisen øker. Småbarnsforeldre raser"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Gratis barnehage",
+     "beskrivelse": "6 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 6,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_okonomi",
+       "v": 0.3,
+       "q": 6
+      },
+      {
+       "var": "sysselsetting",
+       "v": 0.05,
+       "q": -1
+      }
+     ],
+     "overskrift": "Gratis barnehage for alle!"
+    },
+    {
+     "id": "b",
+     "tekst": "Senk makspris med 500 kroner",
+     "beskrivelse": "2 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_okonomi",
+       "v": 0.15,
+       "q": 4
+      }
+     ],
+     "overskrift": "Billigere barnehage"
+    },
+    {
+     "id": "c",
+     "tekst": "Øk kontantstøtten",
+     "beskrivelse": "Valgfrihet for familiene. 1,5 mrd. kr i året.",
+     "kapital": 0,
+     "kostAar": 1.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "sysselsetting",
+       "v": -0.05,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Kontantstøtten økes. – Kvinnefelle, sier opposisjonen"
+    }
+   ]
+  },
+  {
+   "id": "klimasoksmal",
+   "avsender": "klima",
+   "tittel": "Staten saksøkt for klimasvik",
+   "tilfeldig": true,
+   "vekt": 0.7,
+   "fra": 3,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Miljøorganisasjoner har gått til sak mot staten fordi utslippene ikke går ned i takt med klimamålet.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Nye klimatiltak",
+     "beskrivelse": "Høyere CO₂-pris for industrien.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "utslipp",
+       "v": -0.3,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "kostnadsniva",
+       "v": 0.2,
+       "q": -1
+      }
+     ],
+     "overskrift": "Regjeringen skjerper klimapolitikken. Industrien bekymret"
+    },
+    {
+     "id": "b",
+     "tekst": "Ta saken til retten",
+     "beskrivelse": "Staten mener den har gjort nok.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.02,
+     "effekter": [
+      {
+       "var": "mediestorm",
+       "v": 0.2,
+       "q": 1
+      },
+      {
+       "var": "tillit",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Staten i retten mot sine egne klimamål"
+    },
+    {
+     "id": "c",
+     "tekst": "Kjøp klimakvoter i utlandet",
+     "beskrivelse": "Utslippene kuttes et annet sted. 2 mrd. kr.",
+     "kapital": 0,
+     "engangs": 2,
+     "effekter": [
+      {
+       "var": "klimamal",
+       "v": -0.3,
+       "q": 8
+      }
+     ],
+     "overskrift": "Norge kjøper seg ut av klimaforpliktelsene, igjen"
+    }
+   ]
+  },
+  {
+   "id": "flomtilfeldig",
+   "avsender": "justis",
+   "tittel": "Ekstremvær: ras og flom på Vestlandet",
+   "tilfeldig": true,
+   "sesong": [
+    2,
+    3
+   ],
+   "vekt": 0.8,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 3,
+   "vekst": 0.5,
+   "tekst": "Ras har stengt flere veier. Tre bygder er isolert. Beredskapen blir satt på prøve.",
+   "utlop": {
+    "kvartaler": 1,
+    "effekter": [
+     {
+      "var": "tillit",
+      "v": -0.3,
+      "q": 4
+     },
+     {
+      "var": "etterslep",
+      "v": 0.2,
+      "q": -1
+     }
+    ],
+    "overskrift": "Bygdene isolert i en uke. – Hvor er staten?"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Send Forsvaret og krisepakke",
+     "beskrivelse": "2 mrd. kr.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 2,
+     "effekter": [
+      {
+       "var": "tillit",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Forsvaret rykker inn. Statsministeren på stedet"
+    },
+    {
+     "id": "b",
+     "tekst": "Rassikring for fremtiden",
+     "beskrivelse": "Dyrt nå, billigere neste gang.",
+     "kapital": 1,
+     "engangs": 1,
+     "kostAar": 1.5,
+     "kostQ": 8,
+     "effekter": [
+      {
+       "var": "beredskap",
+       "v": 0.4,
+       "q": -1
+      },
+      {
+       "var": "etterslep",
+       "v": -0.2,
+       "q": -1
+      }
+     ],
+     "overskrift": "Milliardløft for rassikring"
+    }
+   ]
+  },
+  {
+   "id": "rus",
+   "avsender": "helse",
+   "tittel": "Overdosetallene er rekordhøye",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Flere døde av overdose i fjor enn i trafikken. Fagfolk vil ha avkriminalisering, politiet er uenig.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "folkehelse",
+      "v": -0.2,
+      "q": 4
+     },
+     {
+      "var": "tillit",
+      "v": -0.1,
+      "q": 4
+     }
+    ],
+    "overskrift": "Nok et rekordår for overdosedødsfall"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Avkriminaliser bruk",
+     "beskrivelse": "Helsehjelp i stedet for straff. Stor debatt.",
+     "kapital": 2,
+     "effekter": [
+      {
+       "var": "folkehelse",
+       "v": 0.2,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "politidekning",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "protestparti",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Rusreformen vedtatt. – Et skifte i norsk narkotikapolitikk"
+    },
+    {
+     "id": "b",
+     "tekst": "Flere behandlingsplasser",
+     "beskrivelse": "1 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 1,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "folkehelse",
+       "v": 0.15,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Milliard til rusbehandling"
+    },
+    {
+     "id": "c",
+     "tekst": "Strengere straffer",
+     "beskrivelse": "Signalpolitikk.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "domstolskoer",
+       "v": 0.2,
+       "q": -1
+      },
+      {
+       "var": "trygghet",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Regjeringen vil straffe hardere for narkotika"
+    }
+   ]
+  },
+  {
+   "id": "vindkraft",
+   "avsender": "energi",
+   "tittel": "Strid om vindkraft i fjellet",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Et vindkraftverk som gir strøm til 80 000 husstander vil bygge på reinbeiteland. Sametinget og naturvernerne protesterer.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Godkjenn utbyggingen",
+     "beskrivelse": "Mer strøm. Mer protest.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "vindkraft",
+       "v": 0.4,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.6,
+       "q": 4
+      }
+     ],
+     "overskrift": "Vindkraftverket godkjent. Demonstranter foran departementet"
+    },
+    {
+     "id": "b",
+     "tekst": "Godkjenn med avbøtende tiltak",
+     "beskrivelse": "Mindre anlegg, kompensasjon til reindriften.",
+     "kapital": 1,
+     "standard": true,
+     "engangs": 0.3,
+     "effekter": [
+      {
+       "var": "vindkraft",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Kompromiss om vindkraft i fjellet"
+    },
+    {
+     "id": "c",
+     "tekst": "Si nei",
+     "beskrivelse": "Naturen først. Strømmen må komme fra et annet sted.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "kraftproduksjon",
+       "v": -0.1,
+       "q": -1
+      },
+      {
+       "var": "strompris",
+       "v": 0.05,
+       "q": -1
+      }
+     ],
+     "overskrift": "Nei til vindkraft. Kraftbransjen: – Hvor skal strømmen komme fra?"
+    }
+   ]
+  },
+  {
+   "id": "kraftlinje",
+   "avsender": "energi",
+   "tittel": "Industrien får ikke strøm",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Tre nye fabrikker står i kø for nettilknytning. Statnett sier ventetiden er sju år.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "investeringer",
+      "v": -0.2,
+      "q": 4
+     },
+     {
+      "var": "nyetableringer",
+      "v": -0.1,
+      "q": 4
+     }
+    ],
+    "overskrift": "Fabrikkene gir opp og bygger i Finland"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Lynrask utbygging av strømnettet",
+     "beskrivelse": "Raskere saksbehandling og 4 mrd. kr fra staten.",
+     "kapital": 1,
+     "engangs": 4,
+     "effekter": [
+      {
+       "var": "kraftindustri",
+       "v": 0.3,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Strømnettet skal bygges ut i rekordfart"
+    },
+    {
+     "id": "b",
+     "tekst": "Prioriter køen på nytt",
+     "beskrivelse": "Hvem trenger strømmen mest?",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "regelverk",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "investeringer",
+       "v": 0.05,
+       "q": 4
+      }
+     ],
+     "overskrift": "Ny kø for strømnettet. Datasentrene bakerst"
+    },
+    {
+     "id": "c",
+     "tekst": "Markedet får ordne det",
+     "beskrivelse": "Statnett må finne ut av det.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "investeringer",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "– Vent i sju år, sier regjeringen til industrien"
+    }
+   ]
+  },
+  {
+   "id": "skolemat",
+   "avsender": "kunnskap",
+   "tittel": "Krav om gratis skolemat",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Et opprop med 150 000 underskrifter krever et varmt måltid i skolen hver dag, slik som i Sverige og Finland.",
+   "utlop": {
+    "kvartaler": 3,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Gratis skolemat for alle",
+     "beskrivelse": "Rundt 7 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 7,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "folkehelse",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "skoleresultater",
+       "v": 0.1,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "opplevd_okonomi",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Varm lunsj i alle skoler!"
+    },
+    {
+     "id": "b",
+     "tekst": "Frukt og grønt, og forsøk i noen kommuner",
+     "beskrivelse": "0,8 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 0.8,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "folkehelse",
+       "v": 0.05,
+       "q": -1
+      }
+     ],
+     "overskrift": "Skolefrukten er tilbake"
+    },
+    {
+     "id": "c",
+     "tekst": "Matpakka holder",
+     "beskrivelse": "En norsk tradisjon.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Statsministeren forsvarer matpakka. Leverposteien jubler"
+    }
+   ]
+  },
+  {
+   "id": "mobilforbud",
+   "avsender": "kunnskap",
+   "tittel": "Foreldre vil ha mobilforbud i skolen",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 8,
+   "heat": 1,
+   "vekst": 0.3,
+   "tekst": "Lærerne sier elevene ikke klarer å konsentrere seg. Elevorganisasjonen sier at forbud ikke løser noe.",
+   "utlop": {
+    "kvartaler": 3,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Nasjonalt forbud",
+     "beskrivelse": "Gjelder alle skoler fra høsten.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "skoleresultater",
+       "v": 0.1,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "ungdomshelse",
+       "v": 0.1,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Mobilforbud i alle skoler. Elevene: – Boomer-politikk"
+    },
+    {
+     "id": "b",
+     "tekst": "Skolene bestemmer selv",
+     "beskrivelse": "Lokal frihet.",
+     "kapital": 0,
+     "standard": true,
+     "overskrift": "Skolene får bestemme mobilregler selv"
+    },
+    {
+     "id": "c",
+     "tekst": "Aldersgrense på sosiale medier",
+     "beskrivelse": "15 år, med BankID. Teknisk krevende.",
+     "kapital": 1,
+     "engangs": 0.2,
+     "effekter": [
+      {
+       "var": "ungdomshelse",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "digitalisering",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "15-årsgrense for sosiale medier. – Umulig å håndheve, sier ekspert"
+    }
+   ]
+  },
+  {
+   "id": "tannhelse",
+   "avsender": "helse",
+   "tittel": "Folk drar tenner selv",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "En undersøkelse viser at 300 000 nordmenn har droppet tannlegen av økonomiske grunner.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "opplevd_rettferd",
+      "v": -0.2,
+      "q": 4
+     },
+     {
+      "var": "folkehelse",
+      "v": -0.1,
+      "q": -1
+     }
+    ],
+    "overskrift": "Tannlegeregningen deler Norge i to"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Tannhelse inn i frikortet",
+     "beskrivelse": "Rundt 10 mrd. kr i året når det er fullt innført.",
+     "kapital": 2,
+     "kostAar": 10,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "folkehelse",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "ulikhet",
+       "v": -0.1,
+       "q": -1
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.4,
+       "q": 6
+      }
+     ],
+     "overskrift": "Tannlegen blir en del av helsevesenet"
+    },
+    {
+     "id": "b",
+     "tekst": "Gratis tannlege til 30 år",
+     "beskrivelse": "1,5 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 1.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Billig tannlege for unge voksne"
+    },
+    {
+     "id": "c",
+     "tekst": "Ikke råd nå",
+     "beskrivelse": "Må prioritere.",
+     "kapital": 0,
+     "overskrift": "Tennene må vente, sier regjeringen"
+    }
+   ]
+  },
+  {
+   "id": "sykehusbygg",
+   "avsender": "helse",
+   "tittel": "Nytt sykehus sprekker med 6 milliarder",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Byggeprosjektet er tre år forsinket og 6 milliarder over budsjett. Helseforetaket trenger svar på hva som skal kuttes.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Staten tar regningen",
+     "beskrivelse": "6 mrd. kr.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 6,
+     "effekter": [
+      {
+       "var": "kostnadssprekk",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Staten betaler sykehussprekken. Igjen"
+    },
+    {
+     "id": "b",
+     "tekst": "Kutt i prosjektet",
+     "beskrivelse": "Færre senger enn planlagt.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "sykehuskapasitet",
+       "v": -0.2,
+       "q": -1
+      },
+      {
+       "var": "opplevd_helse",
+       "v": -0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Nytt sykehus får 80 færre senger"
+    },
+    {
+     "id": "c",
+     "tekst": "Gransk prosjektet og bytt styre",
+     "beskrivelse": "Noen må ta ansvar. Regningen må fortsatt betales.",
+     "kapital": 1,
+     "engangs": 3,
+     "effekter": [
+      {
+       "var": "tillit",
+       "v": 0.1,
+       "q": 4
+      },
+      {
+       "var": "byrakrati",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Sykehusstyret kastet etter milliardsprekk"
+    }
+   ]
+  },
+  {
+   "id": "oljefelt",
+   "avsender": "energi",
+   "tittel": "Nytt oljefunn i Barentshavet",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Et oljeselskap har gjort et stort funn. Det vil bygge ut, og leverandørindustrien jubler. Klimabevegelsen gjør det ikke.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "a"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Godkjenn utbyggingen",
+     "beskrivelse": "Milliarder til fondet om ti år.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "sektor_olje",
+       "v": 0.3,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "investeringer",
+       "v": 0.2,
+       "q": 8
+      },
+      {
+       "var": "klimamal",
+       "v": -0.2,
+       "q": -1
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.5,
+       "q": 4
+      }
+     ],
+     "overskrift": "Ja til ny oljeutbygging i nord"
+    },
+    {
+     "id": "b",
+     "tekst": "Utsett til klimaplanen er klar",
+     "beskrivelse": "Selskapet er ikke fornøyd.",
+     "kapital": 1,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "investeringer",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Oljefunnet blir liggende. Foreløpig"
+    },
+    {
+     "id": "c",
+     "tekst": "Stopp ny leting i nord",
+     "beskrivelse": "Et historisk vendepunkt.",
+     "kapital": 2,
+     "effekter": [
+      {
+       "var": "sektor_olje",
+       "v": -0.2,
+       "q": -1,
+       "etter": 8
+      },
+      {
+       "var": "klimamal",
+       "v": 0.3,
+       "q": -1
+      },
+      {
+       "var": "utflagging",
+       "v": 0.1,
+       "q": 8
+      }
+     ],
+     "overskrift": "Norge stopper oljeletingen i nord. Verden ser på"
+    }
+   ]
+  },
+  {
+   "id": "bankrente",
+   "avsender": "finans",
+   "tittel": "Bankene øker renta mer enn Norges Bank",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Bankene har satt opp boliglånsrenten tre ganger på ett år og har aldri tjent mer. Forbrukerrådet vil ha svar.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "opplevd_okonomi",
+      "v": -0.2,
+      "q": 4
+     }
+    ],
+    "overskrift": "Bankene med rekordoverskudd igjen"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Ekstraskatt på bankene",
+     "beskrivelse": "Henter 4 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": -4,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "opplevd_rettferd",
+       "v": 0.3,
+       "q": 4
+      },
+      {
+       "var": "investeringer",
+       "v": -0.05,
+       "q": 4
+      }
+     ],
+     "overskrift": "Ekstraskatt på bankene. Finans Norge: – Kundene betaler"
+    },
+    {
+     "id": "b",
+     "tekst": "Konkurransetilsynet skal se på det",
+     "beskrivelse": "Billig og langsomt.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.02,
+     "overskrift": "Bankene skal granskes"
+    },
+    {
+     "id": "c",
+     "tekst": "Husbanken skal presse prisen",
+     "beskrivelse": "Husbanken låner ut til flere.",
+     "kapital": 1,
+     "kostAar": 0.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "ung_bolig",
+       "v": 0.2,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "boligpriser",
+       "v": 0.05,
+       "q": -1
+      }
+     ],
+     "overskrift": "Husbanken skal utfordre storbankene"
+    }
+   ]
+  },
+  {
+   "id": "cyber",
+   "avsender": "forsvar",
+   "tittel": "Dataangrep mot kommunene",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 3,
+   "vekst": 0.5,
+   "tekst": "20 kommuner er rammet av løsepengevirus. Journalsystemene i hjemmetjenesten er nede. Angriperne krever 50 millioner.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Nasjonalt cyberforsvar",
+     "beskrivelse": "2 mrd. kr i året til sikkerhet.",
+     "kapital": 1,
+     "kostAar": 2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "beredskap",
+       "v": 0.3,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "tillit",
+       "v": 0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Milliardløft for digital sikkerhet"
+    },
+    {
+     "id": "b",
+     "tekst": "Ikke betal, gjenopprett selv",
+     "beskrivelse": "Prinsippfast. Det tar uker.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.5,
+     "effekter": [
+      {
+       "var": "eldreomsorg",
+       "v": -0.1,
+       "q": 2
+      },
+      {
+       "var": "mediestorm",
+       "v": 0.3,
+       "q": 1
+      }
+     ],
+     "overskrift": "Kommunene tilbake til penn og papir"
+    },
+    {
+     "id": "c",
+     "tekst": "Betal løsepengene i stillhet",
+     "beskrivelse": "Raskt. Hvis det lekker …",
+     "kapital": 0,
+     "engangs": 0.05,
+     "effekter": [
+      {
+       "var": "skandaler",
+       "v": 0.4,
+       "q": 2
+      },
+      {
+       "var": "trusselbilde",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Avslørt: Staten betalte hackerne"
+    }
+   ]
+  },
+  {
+   "id": "asyl",
+   "avsender": "justis",
+   "tittel": "Asylmottakene er fulle",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Ankomstene har doblet seg på et halvår. UDI ber om nye mottak, men ingen kommuner melder seg.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "kommuneokonomi",
+      "v": -0.2,
+      "q": 4
+     },
+     {
+      "var": "protestparti",
+      "v": 0.3,
+      "q": 4
+     }
+    ],
+    "overskrift": "Kaos i asylmottakene. Teltleir vurderes"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Strengere asylpolitikk",
+     "beskrivelse": "Færre kommer, internasjonal kritikk.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "migrasjon",
+       "v": -0.3,
+       "q": 8
+      },
+      {
+       "var": "protestparti",
+       "v": -0.2,
+       "q": 4
+      },
+      {
+       "var": "opplevd_rettferd",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Norge strammer inn asylpolitikken"
+    },
+    {
+     "id": "b",
+     "tekst": "Staten betaler kommunene godt for mottak",
+     "beskrivelse": "3 mrd. kr i året i to år.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 3,
+     "kostQ": 8,
+     "effekter": [
+      {
+       "var": "kommuneokonomi",
+       "v": 0.1,
+       "q": 8
+      }
+     ],
+     "overskrift": "Kommuner står i kø for å få mottak, nå som det lønner seg"
+    },
+    {
+     "id": "c",
+     "tekst": "Rask vei til arbeid",
+     "beskrivelse": "Jobb fra første dag.",
+     "kapital": 1,
+     "kostAar": 0.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "arbeidsinnvandring",
+       "v": 0.2,
+       "q": -1
+      },
+      {
+       "var": "arbeidskraftmangel",
+       "v": -0.1,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Asylsøkere skal i jobb fra dag én"
+    }
+   ]
+  },
+  {
+   "id": "bru",
+   "avsender": "samferdsel",
+   "tittel": "Brua er stengt: rust i bærekonstruksjonen",
+   "tilfeldig": true,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 3,
+   "vekst": 0.5,
+   "tekst": "En viktig bru er stengt uten forvarsel. Omkjøringen tar to timer. Vegvesenet sier 400 bruer har samme problem.",
+   "utlop": {
+    "kvartaler": 1,
+    "effekter": [
+     {
+      "var": "etterslep",
+      "v": 0.2,
+      "q": -1
+     },
+     {
+      "var": "tillit",
+      "v": -0.2,
+      "q": 4
+     }
+    ],
+    "overskrift": "Bru stengt i et år. – Vi er glemt"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Bruprogram: 15 mrd. over fem år",
+     "beskrivelse": "3 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 3,
+     "kostQ": 20,
+     "effekter": [
+      {
+       "var": "etterslep",
+       "v": -0.4,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "infrastruktur",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Milliarder til gamle bruer"
+    },
+    {
+     "id": "b",
+     "tekst": "Midlertidig bru fra Forsvaret",
+     "beskrivelse": "0,3 mrd. kr. Løser denne, ikke de 400 andre.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.3,
+     "overskrift": "Forsvaret bygger nødbru"
+    },
+    {
+     "id": "c",
+     "tekst": "Ferje i mellomtiden",
+     "beskrivelse": "Billig og tregt.",
+     "kapital": 0,
+     "engangs": 0.05,
+     "effekter": [
+      {
+       "var": "sentralisering",
+       "v": 0.05,
+       "q": 8
+      }
+     ],
+     "overskrift": "Ferje i stedet for bru. Bygdefolk raser"
+    }
+   ]
+  },
+  {
+   "id": "flyruter",
+   "avsender": "samferdsel",
+   "tittel": "Flyselskap vil legge ned distriktsruter",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 1,
+   "vekst": 0.4,
+   "tekst": "Selskapet vil kutte 12 ruter i nord som ikke lønner seg. Uten fly er nærmeste sykehus en dagsreise unna.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "c"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Staten kjøper rutene",
+     "beskrivelse": "1,2 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 1.2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "sentralisering",
+       "v": -0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "Staten sikrer flyrutene i nord"
+    },
+    {
+     "id": "b",
+     "tekst": "Elfly-satsing på kortbanene",
+     "beskrivelse": "Fremtidsrettet. Teknologien er ikke helt klar.",
+     "kapital": 1,
+     "engangs": 1,
+     "effekter": [
+      {
+       "var": "utslipp",
+       "v": -0.05,
+       "q": -1,
+       "etter": 8
+      },
+      {
+       "var": "mediestorm",
+       "v": 0.1,
+       "q": 1
+      }
+     ],
+     "overskrift": "Elfly skal redde distriktsrutene. En gang"
+    },
+    {
+     "id": "c",
+     "tekst": "La rutene gå",
+     "beskrivelse": "Markedet har talt.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "sentralisering",
+       "v": 0.2,
+       "q": 8
+      },
+      {
+       "var": "protestparti",
+       "v": 0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Flyrutene legges ned. – Nord-Norge er avskrevet"
+    }
+   ]
+  },
+  {
+   "id": "pisa",
+   "avsender": "kunnskap",
+   "tittel": "PISA: Norge faller igjen",
+   "tilfeldig": true,
+   "fra": 3,
+   "gjentas": 12,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Norske 15-åringer leser dårligere enn noen gang. Opposisjonen krever en skolereform.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "tillit",
+      "v": -0.1,
+      "q": 4
+     }
+    ],
+    "overskrift": "PISA-sjokket: Regjeringen har ingen plan"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Flere lærere, mindre klasser",
+     "beskrivelse": "4 mrd. kr i året.",
+     "kapital": 1,
+     "kostAar": 4,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "laerermangel",
+       "v": -0.2,
+       "q": -1,
+       "etter": 2
+      },
+      {
+       "var": "skoleresultater",
+       "v": 0.2,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Lærerløft etter PISA-sjokket"
+    },
+    {
+     "id": "b",
+     "tekst": "Flere nasjonale prøver",
+     "beskrivelse": "Måle mer.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 0.1,
+     "effekter": [
+      {
+       "var": "byrakrati",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "skoleresultater",
+       "v": 0.05,
+       "q": -1,
+       "etter": 4
+      }
+     ],
+     "overskrift": "Flere prøver skal redde norsk skole"
+    },
+    {
+     "id": "c",
+     "tekst": "Tilbake til bøker på papir",
+     "beskrivelse": "Farvel til skjermene.",
+     "kapital": 0,
+     "engangs": 1.5,
+     "effekter": [
+      {
+       "var": "skoleresultater",
+       "v": 0.1,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "digitalisering",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Lærebøkene kommer tilbake"
+    }
+   ]
+  },
+  {
+   "id": "toll",
+   "avsender": "naering",
+   "tittel": "USA innfører straffetoll",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Norsk laks, aluminium og maskiner får 25 % toll i USA. Eksportbedriftene vil ha hjelp.",
+   "utlop": {
+    "kvartaler": 2,
+    "effekter": [
+     {
+      "var": "eksport",
+      "v": -0.2,
+      "q": 6
+     }
+    ],
+    "overskrift": "Tollkrigen rammer norske bedrifter"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Kriselån til eksportbedriftene",
+     "beskrivelse": "Rundt 1 mrd. kr i tap på lånene.",
+     "kapital": 0,
+     "standard": true,
+     "engangs": 1,
+     "effekter": [
+      {
+       "var": "konkurser",
+       "v": -0.2,
+       "q": 4
+      }
+     ],
+     "overskrift": "Kriselån til eksportbedriftene"
+    },
+    {
+     "id": "b",
+     "tekst": "Forhandle med USA sammen med EU",
+     "beskrivelse": "Kan ta tid.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "eksport",
+       "v": 0.1,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "geopolitikk",
+       "v": -0.1,
+       "q": 4
+      }
+     ],
+     "overskrift": "Norge og EU forhandler om tollen"
+    },
+    {
+     "id": "c",
+     "tekst": "Mottoll på amerikanske varer",
+     "beskrivelse": "Prinsipielt. Risikabelt.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "matpris",
+       "v": 0.1,
+       "q": 4
+      },
+      {
+       "var": "geopolitikk",
+       "v": 0.2,
+       "q": 4
+      },
+      {
+       "var": "mediestorm",
+       "v": 0.3,
+       "q": 1
+      }
+     ],
+     "overskrift": "Norge svarer med toll. Washington: – Hvem?"
+    }
+   ]
+  },
+  {
+   "id": "viral",
+   "avsender": "pressesjef",
+   "tittel": "Statsministeren går viralt, på feil måte",
+   "tilfeldig": true,
+   "vekt": 0.8,
+   "fra": 1,
+   "gjentas": 6,
+   "heat": 2,
+   "vekst": 0.5,
+   "tekst": "Et klipp der du blander sammen Molde og Mo i Rana har 2 millioner visninger. Pressesjefen vil vite hvordan dere skal håndtere det.",
+   "utlop": {
+    "kvartaler": 1,
+    "valg": "b"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Lag en selvironisk video",
+     "beskrivelse": "Kan bli et kupp. Kan bli pinlig.",
+     "kapital": 0,
+     "effekter": [
+      {
+       "var": "sosiale",
+       "v": 0.4,
+       "q": 2
+      },
+      {
+       "var": "mediestorm",
+       "v": -0.2,
+       "q": 1
+      }
+     ],
+     "overskrift": "Statsministeren på TikTok: – Mo i Molde?"
+    },
+    {
+     "id": "b",
+     "tekst": "Ignorer det",
+     "beskrivelse": "Det går over.",
+     "kapital": 0,
+     "standard": true,
+     "effekter": [
+      {
+       "var": "sosiale",
+       "v": -0.2,
+       "q": 2
+      }
+     ],
+     "overskrift": "«Mo i Molde» blir årets ord"
+    },
+    {
+     "id": "c",
+     "tekst": "Besøk begge byene",
+     "beskrivelse": "Koster tid og kapital.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "tillit",
+       "v": 0.1,
+       "q": 4
+      },
+      {
+       "var": "sentralisering",
+       "v": -0.02,
+       "q": 4
+      }
+     ],
+     "overskrift": "Statsministeren besøker Molde. Og Mo i Rana. Hver for seg"
+    }
+   ]
+  },
+  {
+   "id": "torsk",
+   "avsender": "naering",
+   "tittel": "Torskekvoten halveres",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 2,
+   "vekst": 0.4,
+   "tekst": "Havforskerne anbefaler halvert torskekvote. Fiskerne i nord mister halve inntekten.",
+   "utlop": {
+    "kvartaler": 2,
+    "valg": "a"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Følg forskerne",
+     "beskrivelse": "Bærekraftig. Smertefullt nå.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "eksport",
+       "v": -0.1,
+       "q": 8
+      },
+      {
+       "var": "sentralisering",
+       "v": 0.1,
+       "q": 8
+      },
+      {
+       "var": "tillit",
+       "v": 0.05,
+       "q": 4
+      }
+     ],
+     "overskrift": "Torskekvoten halveres. Fiskerne fortviler"
+    },
+    {
+     "id": "b",
+     "tekst": "Følg forskerne, og gi krisehjelp",
+     "beskrivelse": "1 mrd. kr i året i to år.",
+     "kapital": 1,
+     "standard": true,
+     "kostAar": 1,
+     "kostQ": 8,
+     "effekter": [
+      {
+       "var": "eksport",
+       "v": -0.1,
+       "q": 8
+      }
+     ],
+     "overskrift": "Krisepakke til fiskerne"
+    },
+    {
+     "id": "c",
+     "tekst": "Sett kvoten høyere enn anbefalt",
+     "beskrivelse": "Jobber nå. Mindre fisk senere.",
+     "kapital": 1,
+     "effekter": [
+      {
+       "var": "eksport",
+       "v": -0.2,
+       "q": -1,
+       "etter": 8
+      },
+      {
+       "var": "miljoprotest",
+       "v": 0.3,
+       "q": 4
+      }
+     ],
+     "overskrift": "Regjeringen overkjører havforskerne"
+    }
+   ]
+  },
+  {
+   "id": "soldater",
+   "avsender": "forsvar",
+   "tittel": "Forsvaret mangler folk",
+   "tilfeldig": true,
+   "fra": 2,
+   "gjentas": 8,
+   "heat": 1,
+   "vekst": 0.3,
+   "tekst": "Fire av ti stillinger i Hæren står tomme. De vernepliktige vil ikke fortsette.",
+   "utlop": {
+    "kvartaler": 3,
+    "effekter": [
+     {
+      "var": "forsvarsevne",
+      "v": -0.2,
+      "q": -1
+     }
+    ],
+    "overskrift": "Hæren har halvparten av mannskapene"
+   },
+   "valg": [
+    {
+     "id": "a",
+     "tekst": "Høyere lønn og studiestøtte",
+     "beskrivelse": "2 mrd. kr i året.",
+     "kapital": 0,
+     "standard": true,
+     "kostAar": 2,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "forsvarsevne",
+       "v": 0.2,
+       "q": -1,
+       "etter": 2
+      }
+     ],
+     "overskrift": "Soldatene får lønnsløft"
+    },
+    {
+     "id": "b",
+     "tekst": "Utvid verneplikten",
+     "beskrivelse": "18 måneder i stedet for 12.",
+     "kapital": 2,
+     "kostAar": 1,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "forsvarsevne",
+       "v": 0.3,
+       "q": -1,
+       "etter": 4
+      },
+      {
+       "var": "arbeidskraftmangel",
+       "v": 0.1,
+       "q": -1
+      },
+      {
+       "var": "ungdomshelse",
+       "v": -0.05,
+       "q": 4
+      }
+     ],
+     "overskrift": "Lengre verneplikt. – 18 måneder i en teltleir"
+    },
+    {
+     "id": "c",
+     "tekst": "Kjøp tjenester fra private",
+     "beskrivelse": "Raskt og dyrt.",
+     "kapital": 0,
+     "kostAar": 1.5,
+     "kostQ": -1,
+     "effekter": [
+      {
+       "var": "konsulenter",
+       "v": 0.2,
+       "q": 4
+      },
+      {
+       "var": "forsvarsevne",
+       "v": 0.1,
+       "q": -1
+      }
+     ],
+     "overskrift": "Forsvaret leier inn private vektere"
+    }
+   ]
+  }
+ ]
+}

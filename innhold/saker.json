@@ -1,0 +1,362 @@
+{
+  "beskrivelse": "Saker som dukker opp i statsministerens innboks. Effekter er dytt på variabler i årsakskartet (v = styrke i indeksenheter, q = antall kvartaler, -1 = permanent, etter = forsinkelse i kvartaler).",
+  "saker": [
+    {
+      "id": "strom", "tittel": "Strømprisen er doblet", "start": 0, "heat": 3, "vekst": 0.5,
+      "tekst": "Strømprisen i Sør-Norge er doblet på en måned. VG: «Pensjonist fyrer med ved i stua.» Opposisjonen krever handling før helgen.",
+      "ignorert": [{ "var": "opplevd_okonomi", "v": -0.4, "q": 1 }, { "var": "mediestorm", "v": 0.5, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Innfør Norgespris (40 øre/kWh)", "beskrivelse": "Fastpris for alle husholdninger. Staten betaler forskjellen mot markedsprisen.", "kapital": 1,
+          "effekter": [{ "var": "boutgifter", "v": -1.2, "q": -1 }, { "var": "stromforbruk", "v": 0.4, "q": -1 }, { "var": "opplevd_okonomi", "v": 0.6, "q": 8 }],
+          "formel": "norgespris", "formelQ": -1, "overskrift": "Norgespris innført: 40 øre for alle husholdninger" },
+        { "id": "b", "tekst": "Strømstøtte i ett år", "beskrivelse": "Staten dekker 90 % av prisen over 75 øre de neste fire kvartalene.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "boutgifter", "v": -1.0, "q": 4 }, { "var": "stromforbruk", "v": 0.2, "q": 4 }, { "var": "opplevd_okonomi", "v": 0.4, "q": 4 }],
+          "formel": "stromstotte", "formelQ": 4, "overskrift": "Regjeringen tar strømregningen. Ett år, foreløpig" },
+        { "id": "c", "tekst": "Kutt elavgiften med 10 øre", "beskrivelse": "Billigere for alle, også dem som ikke trenger det.", "kapital": 1,
+          "spak": { "spak_elavgift": -10 }, "effekter": [{ "var": "opplevd_okonomi", "v": 0.2, "q": 4 }], "overskrift": "Elavgiften kuttes. Hytteeiere jubler" },
+        { "id": "d", "tekst": "Stå i det: strøm er et marked", "beskrivelse": "Ingen støtte. Prissignalet får virke.", "kapital": 0,
+          "effekter": [{ "var": "opplevd_okonomi", "v": -0.6, "q": 4 }, { "var": "mediestorm", "v": 0.8, "q": 2 }, { "var": "handlingsregel", "v": 0.3, "q": 8 }],
+          "overskrift": "Statsministeren: – Strøm er et marked. Folk raser" }
+      ]
+    },
+    {
+      "id": "smelteverk", "tittel": "Smelteverk varsler nedleggelse", "start": 0, "heat": 3, "vekst": 0.5,
+      "tekst": "Et smelteverk på Vestlandet varsler nedleggelse på grunn av strømprisen. 600 arbeidsplasser og hele bygda står på spill.",
+      "utlop": { "kvartaler": 2, "valg": "c" },
+      "valg": [
+        { "id": "a", "tekst": "Statlig kraftavtale", "beskrivelse": "Staten garanterer en lav strømpris i tre år.", "kapital": 2,
+          "effekter": [{ "var": "kraftindustri", "v": 1.0, "q": 12 }], "kostAar": 1.2, "kostQ": 12, "overskrift": "Staten redder smelteverket. Konkurrentene klager til ESA" },
+        { "id": "b", "tekst": "Omstillingspakke for de ansatte", "beskrivelse": "Verket legges ned, men de ansatte får hjelp videre.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "kraftindustri", "v": -0.8, "q": -1 }, { "var": "ledighet", "v": 0.2, "q": 4 }, { "var": "sentralisering", "v": 0.3, "q": 8 }],
+          "engangs": 0.3, "overskrift": "Smelteverket stenger. – Vi ble ofret, sier tillitsvalgt" },
+        { "id": "c", "tekst": "La markedet rydde", "beskrivelse": "Ingen inngripen.", "kapital": 0,
+          "effekter": [{ "var": "kraftindustri", "v": -1.0, "q": -1 }, { "var": "ledighet", "v": 0.3, "q": 4 }, { "var": "mediestorm", "v": 0.6, "q": 2 }, { "var": "sentralisering", "v": 0.4, "q": 8 }],
+          "overskrift": "600 jobber forsvinner. Bygda i sjokk" },
+        { "id": "d", "tekst": "Revurder utenlandskablene", "beskrivelse": "Sett i gang en revurdering av kraftutvekslingen med Europa.", "kapital": 1,
+          "effekter": [{ "var": "spak_kabler", "v": -0.5, "q": -1, "etter": 4 }, { "var": "koalisjon", "v": -0.6, "q": 4 }, { "var": "opplevd_rettferd", "v": 0.3, "q": 4 }],
+          "overskrift": "Regjeringen vil revurdere kablene. EU-ambassadøren ber om møte",
+          "folger": [{ "sak": "smelteverk_frist", "etter": 1, "sjanse": 1 }] }
+      ]
+    },
+    {
+      "id": "gjeng", "tittel": "Gjengskyting i Oslo", "start": 0, "heat": 3, "vekst": 0.5,
+      "tekst": "Tre skyteepisoder på én uke. Opposisjonen krever 1 000 nye politifolk, nå.",
+      "ignorert": [{ "var": "trygghet", "v": -0.4, "q": 1 }, { "var": "mediestorm", "v": 0.4, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "1 000 nye politifolk", "beskrivelse": "Koster ca. 1,2 mrd. i året. Politihøgskolen trenger tre år.", "kapital": 1,
+          "spak": { "spak_politi": 1.2 }, "effekter": [{ "var": "trygghet", "v": 0.6, "q": 4 }], "overskrift": "1 000 nye politifolk! (De første kommer om tre år)" },
+        { "id": "b", "tekst": "Forebygging blant unge", "beskrivelse": "Fritidsklubber, oppfølging og jobber. Billig, tregt og nesten usynlig.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "gjeng", "v": -0.6, "q": -1, "etter": 6 }, { "var": "frafall", "v": -0.2, "q": -1, "etter": 6 }, { "var": "mediestorm", "v": 0.2, "q": 1 }],
+          "kostAar": 0.3, "kostQ": -1, "overskrift": "Regjeringen satser på fritidsklubber. Opposisjonen: – Naivt" },
+        { "id": "c", "tekst": "Strengere straffer", "beskrivelse": "Doble straffene for gjengrelatert kriminalitet.", "kapital": 1,
+          "effekter": [{ "var": "trygghet", "v": 0.5, "q": 4 }, { "var": "gjeng", "v": -0.2, "q": 8, "etter": 2 }],
+          "kostAar": 0.6, "kostQ": -1, "overskrift": "Dobbel straff for gjengvold. Fengselsdirektøren: – Vi har ikke plass" },
+        { "id": "d", "tekst": "Krev handling fra politidirektøren", "beskrivelse": "Dette er politiets ansvar.", "kapital": 0,
+          "effekter": [{ "var": "mediestorm", "v": -0.2, "q": 1 }], "overskrift": "Politidirektøren har satt ned en arbeidsgruppe" }
+      ]
+    },
+    {
+      "id": "aksjer", "tittel": "Statsråd eide aksjer", "start": 0, "heat": 3, "vekst": 0.5,
+      "tekst": "En av dine statsråder har kjøpt aksjer i et selskap departementet regulerer. Aftenposten har sendt spørsmål med frist i morgen.",
+      "utlop": { "kvartaler": 1, "effekter": [{ "var": "skandaler", "v": 1.2, "q": 2 }, { "var": "tillit", "v": -0.4, "q": 4 }], "overskrift": "AKSJESKANDALEN: Statsministeren tier" },
+      "valg": [
+        { "id": "a", "tekst": "Be statsråden gå av", "beskrivelse": "Raskt og ryddig, men du mister en alliert.", "kapital": 1,
+          "effekter": [{ "var": "partiro", "v": -0.4, "q": 4 }, { "var": "tillit", "v": 0.2, "q": 4 }], "overskrift": "Statsråden går av etter aksjesaken" },
+        { "id": "b", "tekst": "Full tillit", "beskrivelse": "Statsråden har solgt aksjene. Saken er ute av verden.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "skandaler", "v": 0.3, "q": 1 }], "overskrift": "Statsministeren har full tillit",
+          "folger": [{ "sak": "aksjer_epost", "etter": 2, "sjanse": 0.6 }] },
+        { "id": "c", "tekst": "Uavhengig granskning", "beskrivelse": "Ekstern advokat ser på saken.", "kapital": 0,
+          "effekter": [{ "var": "mediestorm", "v": 0.3, "q": 2 }, { "var": "tillit", "v": 0.1, "q": 4 }], "engangs": 0.01, "overskrift": "Aksjesaken skal granskes" }
+      ]
+    },
+    {
+      "id": "fode", "tittel": "Fødeavdeling skal legges ned", "start": 0, "heat": 2, "vekst": 0.5,
+      "tekst": "Helseforetaket vil legge ned fødeavdelingen ved et lokalsykehus. Fakkeltog er varslet til lørdag.",
+      "utlop": { "kvartaler": 3, "valg": "b" },
+      "valg": [
+        { "id": "a", "tekst": "Stopp nedleggelsen med en instruks", "beskrivelse": "Populært lokalt. Fagmiljøet protesterer.", "kapital": 2,
+          "effekter": [{ "var": "opplevd_helse", "v": 0.6, "q": 4 }, { "var": "ungdomshelse", "v": 0.1, "q": 8 }], "kostAar": 0.24, "kostQ": -1,
+          "overskrift": "SEIER! Fødeavdelingen består", "folger": [{ "sak": "jordmodre", "etter": 2, "sjanse": 0.7 }] },
+        { "id": "b", "tekst": "La helseforetaket bestemme", "beskrivelse": "Fagfolkene vet best. Du står i stormen.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "lokalsykehus", "v": 1.2, "q": 2 }, { "var": "protestparti", "v": 0.3, "q": 4 }], "overskrift": "Fødeavdelingen legges ned. Fakkeltog i regnet" },
+        { "id": "c", "tekst": "Gjør den om til en fødestue", "beskrivelse": "Kompromiss: jordmødre, men ingen keisersnitt.", "kapital": 1,
+          "effekter": [{ "var": "lokalsykehus", "v": 0.5, "q": 2 }], "kostAar": 0.06, "kostQ": -1, "overskrift": "Fødestue i stedet. Ingen er fornøyde" },
+        { "id": "d", "tekst": "Avvikle helseforetaksmodellen", "beskrivelse": "Stor reform. Flere år med omorganisering.", "kapital": 4,
+          "effekter": [{ "var": "byrakrati", "v": 0.6, "q": 8 }, { "var": "effektivitet", "v": -0.4, "q": 8 }, { "var": "effektivitet", "v": 0.3, "q": -1, "etter": 8 }, { "var": "opplevd_helse", "v": 0.4, "q": 4 }],
+          "engangs": 2, "overskrift": "Helseforetakene skal avvikles. 40 000 ansatte lurer på hvem som er sjefen" }
+      ]
+    },
+    {
+      "id": "bonde", "tittel": "Bondelaget bryter forhandlingene", "start": 0, "heat": 2, "vekst": 0.6,
+      "tekst": "Jordbruksforhandlingene har brutt sammen. Traktorer er varslet foran Stortinget.",
+      "ignorert": [{ "var": "bondeoppror", "v": 0.6, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Gi bøndene det de krever", "beskrivelse": "+3 mrd. kr i året til jordbruket.", "kapital": 0,
+          "spak": { "spak_landbruk": 3 }, "effekter": [{ "var": "bondeoppror", "v": -1.0, "q": 4 }], "overskrift": "Rekordoppgjør for bøndene" },
+        { "id": "b", "tekst": "Kompromiss", "beskrivelse": "+1,2 mrd. kr i året.", "kapital": 1, "standard": true,
+          "spak": { "spak_landbruk": 1.2 }, "effekter": [{ "var": "bondeoppror", "v": -0.5, "q": 4 }], "overskrift": "Jordbruksoppgjøret i havn etter nattmøte" },
+        { "id": "c", "tekst": "Stå på tilbudet", "beskrivelse": "Statens tilbud står.", "kapital": 0,
+          "effekter": [{ "var": "bondeoppror", "v": 1.0, "q": 2 }, { "var": "koalisjon", "v": -0.5, "q": 4 }], "overskrift": "Traktorene ruller. Regjeringen står fast" }
+      ]
+    },
+    {
+      "id": "ulv", "tittel": "Ulven har tatt 40 sauer", "start": 0, "heat": 2, "vekst": 0.4,
+      "tekst": "Bøndene i Innlandet krever lisensfelling. Miljøorganisasjonene varsler søksmål hvis det skjer.",
+      "utlop": { "kvartaler": 2, "effekter": [{ "var": "miljoprotest", "v": 0.6, "q": 2 }, { "var": "bondeoppror", "v": 0.3, "q": 2 }], "overskrift": "Rovviltnemnda vedtok felling. Staten er saksøkt" },
+      "valg": [
+        { "id": "a", "tekst": "Tillat lisensfelling", "beskrivelse": "Bøndene fornøyde. Miljøbevegelsen går til retten.", "kapital": 1,
+          "effekter": [{ "var": "spak_ulv", "v": 1.0, "q": 4 }], "overskrift": "Ulvejakt tillatt. Søksmål innlevert samme dag" },
+        { "id": "b", "tekst": "Vern ulven", "beskrivelse": "Bern-konvensjonen. Bøndene raser.", "kapital": 1,
+          "effekter": [{ "var": "spak_ulv", "v": -1.0, "q": 4 }], "overskrift": "Ulven vernes. Bøndene: – Byfolk bestemmer over oss" },
+        { "id": "c", "tekst": "Høyere erstatning til bøndene", "beskrivelse": "Betal for sauene, la ulven være.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "bondeoppror", "v": -0.3, "q": 4 }], "kostAar": 0.05, "kostQ": -1, "overskrift": "Staten betaler for sauene. Ulven er mett og fornøyd" }
+      ]
+    },
+    {
+      "id": "bom", "tittel": "Bomselskapet vil øke takstene 30 %", "start": 0, "heat": 2, "vekst": 0.5,
+      "tekst": "Facebook-gruppen «Nei til mer bom» har 80 000 medlemmer og har varslet aksjon.",
+      "utlop": { "kvartaler": 2, "valg": "a" },
+      "valg": [
+        { "id": "a", "tekst": "Godkjenn økningen", "beskrivelse": "Veien blir nedbetalt raskere.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "spak_bompenger", "v": 0.8, "q": -1 }], "overskrift": "Bomtakstene opp 30 %. «Nei til mer bom» mobiliserer" },
+        { "id": "b", "tekst": "Staten tar en del av regningen", "beskrivelse": "Takstene holdes. Ca. 800 mill. kr i året.", "kapital": 1,
+          "kostAar": 0.8, "kostQ": -1, "overskrift": "Staten betaler. Takstene står" },
+        { "id": "c", "tekst": "Forleng nedbetalingstiden", "beskrivelse": "Lavere takst nå, høyere totalkostnad senere.", "kapital": 0,
+          "effekter": [{ "var": "opplevd_rettferd", "v": 0.2, "q": 4 }], "overskrift": "Bomregningen sendes til neste generasjon",
+          "folger": [{ "sak": "bom_regning", "etter": 10, "sjanse": 1 }] },
+        { "id": "d", "tekst": "Fjern bommen", "beskrivelse": "Staten overtar gjelden på 4 mrd. kr.", "kapital": 2,
+          "effekter": [{ "var": "spak_bompenger", "v": -0.8, "q": -1 }, { "var": "opplevd_rettferd", "v": 0.5, "q": 4 }], "engangs": 4, "kostAar": 0.2, "kostQ": -1,
+          "overskrift": "BOMMEN FALLER! Jubel ved bomstasjonen", "folger": [{ "sak": "bom_likebehandling", "etter": 1, "sjanse": 0.9 }] }
+      ]
+    },
+    {
+      "id": "rente", "tittel": "Norges Bank signaliserer renteheving", "start": 0, "heat": 2, "vekst": 0.5,
+      "tekst": "Sentralbanksjefen antyder renteheving i mars. Boligeierne er bekymret. Journalistene vil vite hva du mener.",
+      "utlop": { "kvartaler": 1, "valg": "a" },
+      "valg": [
+        { "id": "a", "tekst": "Ingen kommentar", "beskrivelse": "Norges Bank er uavhengig.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "handlingsregel", "v": 0.2, "q": 4 }], "overskrift": "Statsministeren vil ikke kommentere renten" },
+        { "id": "b", "tekst": "Kritiser Norges Bank offentlig", "beskrivelse": "Velgerne liker det. Markedene gjør det ikke.", "kapital": 1,
+          "effekter": [{ "var": "kronekurs", "v": -0.4, "q": 2 }, { "var": "handlingsregel", "v": -0.6, "q": 8 }, { "var": "opplevd_okonomi", "v": 0.2, "q": 1 }],
+          "overskrift": "Statsministeren refser Norges Bank. Kronen faller" },
+        { "id": "c", "tekst": "Bytt sentralbanksjef", "beskrivelse": "Lovlig. Svært uvanlig.", "kapital": 3,
+          "effekter": [{ "var": "styringsrente", "v": -0.5, "q": 4 }, { "var": "handlingsregel", "v": -1.2, "q": 8 }, { "var": "kronekurs", "v": -0.8, "q": 4 }, { "var": "inflasjon", "v": 0.4, "q": 6 }, { "var": "mediestorm", "v": 0.8, "q": 2 }],
+          "overskrift": "SJOKK: Sentralbanksjefen byttes ut. Kronen i fritt fall" }
+      ]
+    },
+    {
+      "id": "investorer", "tittel": "Investorer flytter til Sveits", "start": 0, "heat": 2, "vekst": 0.4,
+      "tekst": "Tre kjente investorer flytter på grunn av formuesskatten. Forsiden i DN.",
+      "utlop": { "kvartaler": 2, "effekter": [{ "var": "kapitalflukt", "v": 0.3, "q": 4 }], "overskrift": "To investorer til har flyttet til Sveits" },
+      "valg": [
+        { "id": "a", "tekst": "Senk formuesskatten", "beskrivelse": "Fra 1,0 til 0,7 %.", "kapital": 1,
+          "spak": { "spak_formuesskatt": -0.3 }, "effekter": [{ "var": "opplevd_rettferd", "v": -0.3, "q": 4 }], "overskrift": "Formuesskatten kuttes. – Skattelette til de rikeste" },
+        { "id": "b", "tekst": "Skjerp exit-skatten", "beskrivelse": "Gjør det dyrere å flytte ut.", "kapital": 1,
+          "effekter": [{ "var": "kapitalflukt", "v": -0.6, "q": -1 }, { "var": "nyetableringer", "v": -0.2, "q": -1 }], "overskrift": "Exit-skatt: – Vi bygger en mur rundt formuene" },
+        { "id": "c", "tekst": "Hold kursen", "beskrivelse": "Alle må bidra.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "kapitalflukt", "v": 0.3, "q": 4 }, { "var": "opplevd_rettferd", "v": 0.2, "q": 4 }], "overskrift": "Statsministeren: – God tur til Sveits" }
+      ]
+    },
+    {
+      "id": "nav_it", "tittel": "NAV-systemet sprekker med 4 mrd.", "start": 0, "heat": 1, "vekst": 0.5,
+      "tekst": "Riksrevisjonen: NAVs nye IT-system er 4 mrd. kr over budsjett og tre år forsinket.",
+      "ignorert": [{ "var": "kostnadssprekk", "v": 0.4, "q": 1 }, { "var": "tillit", "v": -0.1, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Stopp prosjektet", "beskrivelse": "Avskriv det som er brukt.", "kapital": 1,
+          "effekter": [{ "var": "digitalisering", "v": -0.3, "q": -1 }, { "var": "kostnadssprekk", "v": -0.5, "q": 4 }], "engangs": 0.5, "overskrift": "NAV-prosjektet skrotes etter 6 milliarder" },
+        { "id": "b", "tekst": "Fullfør det", "beskrivelse": "Nå er vi så langt kommet.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "digitalisering", "v": 0.4, "q": -1, "etter": 8 }], "kostAar": 1.5, "kostQ": 8, "overskrift": "NAV-systemet skal fullføres. Prislapp: ukjent" },
+        { "id": "c", "tekst": "Ny ledelse og konsulenter", "beskrivelse": "Hent inn de beste.", "kapital": 0,
+          "effekter": [{ "var": "konsulenter", "v": 0.5, "q": 4 }, { "var": "digitalisering", "v": 0.3, "q": -1, "etter": 6 }], "kostAar": 2, "kostQ": 6, "overskrift": "Konsulentene skal redde NAV-systemet" }
+      ]
+    },
+    {
+      "id": "fastlege", "tittel": "200 000 uten fastlege", "start": 0, "heat": 1, "vekst": 0.3,
+      "tekst": "Fastlegeordningen er i krise. Unge leger vil ikke ta over listene.",
+      "ignorert": [{ "var": "fastlege", "v": 0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Ny finansieringsmodell", "beskrivelse": "Mer fast lønn, mindre stykkpris.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "fastlege", "v": -1.0, "q": -1, "etter": 2 }], "kostAar": 1.5, "kostQ": -1, "overskrift": "Fastlegene får fast lønn" },
+        { "id": "b", "tekst": "Flere studieplasser i medisin", "beskrivelse": "Virker om sju år.", "kapital": 0,
+          "effekter": [{ "var": "fastlege", "v": -0.8, "q": -1, "etter": 12 }], "kostAar": 0.3, "kostQ": -1, "overskrift": "Flere skal bli leger. Om sju år" },
+        { "id": "c", "tekst": "Slipp til private legesentre", "beskrivelse": "De som kan betale, får lege.", "kapital": 1,
+          "effekter": [{ "var": "privathelse", "v": 0.6, "q": -1 }, { "var": "fastlege", "v": -0.3, "q": -1 }, { "var": "ulikhet", "v": 0.2, "q": -1 }], "overskrift": "Private legesentre åpner. 900 kr for en time" }
+      ]
+    },
+    {
+      "id": "laerer", "tittel": "Hver femte lærer i Finnmark er ufaglært", "start": 0, "heat": 1, "vekst": 0.3,
+      "tekst": "Lærermangelen sprer seg. Utdanningsforbundet varsler krav.",
+      "ignorert": [{ "var": "laerermangel", "v": 0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Lønnsløft for lærere", "beskrivelse": "+3 mrd. kr i året.", "kapital": 1,
+          "spak": { "spak_skole": 3 }, "overskrift": "Lærerne får lønnsløft" },
+        { "id": "b", "tekst": "Videreutdanning og lærerspesialister", "beskrivelse": "Langsiktig, lite synlig.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "laerermangel", "v": -0.4, "q": -1, "etter": 4 }], "kostAar": 0.5, "kostQ": -1, "overskrift": "Regjeringen satser på videreutdanning" },
+        { "id": "c", "tekst": "Senk kravene for å bli lærer", "beskrivelse": "Raskt, men faglig omstridt.", "kapital": 1,
+          "effekter": [{ "var": "laerermangel", "v": -0.6, "q": -1 }, { "var": "skoleresultater", "v": -0.3, "q": -1, "etter": 4 }], "overskrift": "Nå trenger du ikke matte for å bli lærer" }
+      ]
+    },
+    {
+      "id": "ks", "tittel": "40 % av kommunene går i minus", "start": 0, "heat": 1, "vekst": 0.3, "kommune": true,
+      "tekst": "KS: Kommunene har ikke råd til eldreomsorgen. Flere vurderer eiendomsskatt.",
+      "ignorert": [{ "var": "kommuneokonomi", "v": -0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Øk rammetilskuddet", "beskrivelse": "+5 mrd. kr i året.", "kapital": 0,
+          "spak": { "spak_rammetilskudd": 5 }, "overskrift": "Kommunene får 5 milliarder ekstra" },
+        { "id": "b", "tekst": "Krev effektivisering", "beskrivelse": "Kommunene må drive smartere.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "kommuneokonomi", "v": 0.2, "q": 4 }, { "var": "eldreomsorg", "v": -0.3, "q": 6 }], "overskrift": "Kommunene må effektivisere. Sykehjemmene kutter" },
+        { "id": "c", "tekst": "La kommunene øke eiendomsskatten", "beskrivelse": "Det er lokaldemokrati.", "kapital": 0,
+          "effekter": [{ "var": "kommuneokonomi", "v": 0.5, "q": -1 }, { "var": "eiendomsskatt", "v": 0.8, "q": -1 }, { "var": "opplevd_rettferd", "v": -0.3, "q": 4 }],
+          "overskrift": "Eiendomsskatten øker i 80 kommuner" }
+      ]
+    },
+    {
+      "id": "nato", "tittel": "NATO er misfornøyd", "start": 0, "heat": 1, "vekst": 0.3,
+      "tekst": "Norge ligger under 2 %-målet. Generalsekretæren nevnte oss i en tale.",
+      "utlop": { "kvartaler": 4, "effekter": [{ "var": "nato", "v": -0.6, "q": 8 }], "overskrift": "Allierte: – Norge er en gratispassasjer" },
+      "valg": [
+        { "id": "a", "tekst": "Opp til 2 % nå", "beskrivelse": "+15 mrd. kr i året.", "kapital": 1,
+          "spak": { "spak_forsvar": 15 }, "overskrift": "Forsvaret får 15 milliarder" },
+        { "id": "b", "tekst": "Opptrappingsplan", "beskrivelse": "+5 mrd. nå, mer senere.", "kapital": 0, "standard": true,
+          "spak": { "spak_forsvar": 5 }, "effekter": [{ "var": "nato", "v": 0.3, "q": 8 }], "overskrift": "Ny langtidsplan for Forsvaret" },
+        { "id": "c", "tekst": "Avvis kravet", "beskrivelse": "Vi bidrar på andre måter.", "kapital": 1,
+          "effekter": [{ "var": "nato", "v": -0.6, "q": -1 }], "overskrift": "Statsministeren avviser NATO-kravet" }
+      ]
+    },
+    {
+      "id": "direktorat", "tittel": "Forslag om nytt samordningsdirektorat", "start": 0, "heat": 1, "vekst": 0.3,
+      "tekst": "Direktoratet for forvaltning foreslår et nytt direktorat som skal samordne direktoratene.",
+      "utlop": { "kvartaler": 2, "valg": "b" },
+      "valg": [
+        { "id": "a", "tekst": "Si nei", "beskrivelse": "Vi har nok direktorater.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "byrakrati", "v": -0.1, "q": 4 }], "overskrift": "Nei til nytt direktorat. Byråkratene sjokkert" },
+        { "id": "b", "tekst": "Si ja", "beskrivelse": "Samordning er viktig.", "kapital": 0,
+          "effekter": [{ "var": "byrakrati", "v": 0.6, "q": -1 }], "kostAar": 0.25, "kostQ": -1, "overskrift": "Nytt direktorat skal samordne direktoratene. 140 stillinger utlyst" }
+      ]
+    },
+
+    {
+      "id": "jordmodre", "tittel": "Jordmødrene sier opp", "heat": 2, "vekst": 0.6,
+      "tekst": "Tre jordmødre ved fødeavdelingen du reddet har sagt opp. De vil jobbe i større fagmiljøer.",
+      "utlop": { "kvartaler": 2, "valg": "c" },
+      "valg": [
+        { "id": "a", "tekst": "Lønnstillegg for å bli", "beskrivelse": "Dyrt per hode.", "kapital": 0, "standard": true,
+          "kostAar": 0.02, "kostQ": -1, "overskrift": "Jordmødrene får tillegg for å bli" },
+        { "id": "b", "tekst": "Rotasjon fra storsykehuset", "beskrivelse": "Jordmødre pendler inn.", "kapital": 1,
+          "effekter": [{ "var": "helsekoer", "v": 0.1, "q": 4 }], "engangs": 0.01, "overskrift": "Jordmødre flys inn hver uke" },
+        { "id": "c", "tekst": "Steng avdelingen likevel", "beskrivelse": "Det går ikke uten folk.", "kapital": 1,
+          "effekter": [{ "var": "lokalsykehus", "v": 1.5, "q": 2 }, { "var": "opplevd_helse", "v": -0.6, "q": 4 }, { "var": "loftebrudd", "v": 1.0, "q": 1 }],
+          "overskrift": "LØFTEBRUDD: Fødeavdelingen stenger likevel" }
+      ]
+    },
+    {
+      "id": "bom_likebehandling", "tittel": "38 bomprosjekter krever likebehandling", "heat": 2, "vekst": 0.5,
+      "tekst": "Etter at du fjernet én bom, har 38 andre bomprosjekter sendt brev: «Vi forventer samme behandling.» Prislapp: ca. 60 mrd. kr.",
+      "ignorert": [{ "var": "opplevd_rettferd", "v": -0.3, "q": 1 }, { "var": "protestparti", "v": 0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Fjern alle bommer", "beskrivelse": "Staten tar hele regningen.", "kapital": 3,
+          "effekter": [{ "var": "spak_bompenger", "v": -2.0, "q": -1 }, { "var": "opplevd_rettferd", "v": 0.8, "q": 4 }], "engangs": 60, "kostAar": 3, "kostQ": -1,
+          "overskrift": "ALLE BOMMER FJERNES. Finansministeren på sykehus" },
+        { "id": "b", "tekst": "Nei, bare den ene", "beskrivelse": "Den var spesiell.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "opplevd_rettferd", "v": -0.6, "q": 4 }, { "var": "protestparti", "v": 0.5, "q": 4 }], "overskrift": "– Hvorfor dem og ikke oss?" },
+        { "id": "c", "tekst": "Halver takstene i hele landet", "beskrivelse": "Kompromiss til 5 mrd. kr i året.", "kapital": 2,
+          "effekter": [{ "var": "spak_bompenger", "v": -1.0, "q": -1 }, { "var": "opplevd_rettferd", "v": 0.4, "q": 4 }], "kostAar": 5, "kostQ": -1, "overskrift": "Bomtakstene halveres over hele landet" }
+      ]
+    },
+    {
+      "id": "bom_regning", "tittel": "Bomregningen kommer", "heat": 2, "vekst": 0.5,
+      "tekst": "Den forlengede nedbetalingen har kostet 1,5 mrd. kr ekstra i renter. Bomselskapet ber staten dekke det.",
+      "utlop": { "kvartaler": 1, "valg": "a" },
+      "valg": [
+        { "id": "a", "tekst": "Betal", "beskrivelse": "1,5 mrd. kr.", "kapital": 0, "standard": true, "engangs": 1.5, "overskrift": "Bomrentene: 1,5 milliarder" },
+        { "id": "b", "tekst": "La bilistene betale", "beskrivelse": "Takstene opp igjen.", "kapital": 1,
+          "effekter": [{ "var": "spak_bompenger", "v": 0.6, "q": -1 }, { "var": "opplevd_rettferd", "v": -0.4, "q": 4 }], "overskrift": "Bomtakstene opp igjen" }
+      ]
+    },
+    {
+      "id": "aksjer_epost", "tittel": "Aftenposten har e-postene", "heat": 3, "vekst": 0.5,
+      "tekst": "E-poster viser at statsråden visste om reguleringen da aksjene ble kjøpt. Du sa du hadde full tillit.",
+      "utlop": { "kvartaler": 1, "valg": "b" },
+      "valg": [
+        { "id": "a", "tekst": "Statsråden går", "beskrivelse": "Sent, men ryddig.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "partiro", "v": -0.3, "q": 4 }, { "var": "tillit", "v": -0.2, "q": 4 }], "overskrift": "Statsråden går. Hvorfor ikke før?" },
+        { "id": "b", "tekst": "Forsvar statsråden", "beskrivelse": "E-postene er tatt ut av sammenheng.", "kapital": 2,
+          "effekter": [{ "var": "skandaler", "v": 1.2, "q": 2 }, { "var": "tillit", "v": -0.5, "q": 4 }, { "var": "mediestorm", "v": 1.0, "q": 2 }],
+          "overskrift": "Statsministeren forsvarer statsråden. Mistillitsforslag varslet" }
+      ]
+    },
+    {
+      "id": "smelteverk_frist", "tittel": "Smelteverket: siste frist", "heat": 3, "vekst": 0.5,
+      "tekst": "«Vi trenger en strømavtale nå, ikke en utredning om tre år.» Styret tar endelig beslutning neste uke.",
+      "utlop": { "kvartaler": 1, "valg": "b" },
+      "valg": [
+        { "id": "a", "tekst": "Statlig kraftavtale", "beskrivelse": "Lav strømpris garantert i tre år.", "kapital": 2,
+          "effekter": [{ "var": "kraftindustri", "v": 1.0, "q": 12 }], "kostAar": 1.2, "kostQ": 12, "overskrift": "I siste liten: Staten redder smelteverket" },
+        { "id": "b", "tekst": "La det gå", "beskrivelse": "Vi kan ikke redde alle.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "kraftindustri", "v": -1.0, "q": -1 }, { "var": "ledighet", "v": 0.3, "q": 4 }, { "var": "sentralisering", "v": 0.4, "q": 8 }, { "var": "mediestorm", "v": 0.5, "q": 1 }],
+          "overskrift": "Smelteverket stenger. 600 mister jobben" }
+      ]
+    },
+    {
+      "id": "stromrekord", "tittel": "Ny strømprisrekord", "trigger": { "var": "strompris", "over": 1.3 }, "fra": 3, "gjentas": 6, "heat": 2, "vekst": 0.6,
+      "tekst": "Strømprisen har slått ny rekord. Kommentatorene spør hva regjeringen har gjort siden sist.",
+      "ignorert": [{ "var": "opplevd_okonomi", "v": -0.3, "q": 1 }, { "var": "mediestorm", "v": 0.4, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Midlertidig strømstøtte", "beskrivelse": "90 % over 75 øre i fire kvartaler.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "boutgifter", "v": -1.0, "q": 4 }, { "var": "opplevd_okonomi", "v": 0.4, "q": 4 }], "formel": "stromstotte", "formelQ": 4, "overskrift": "Ny strømstøtte vedtatt" },
+        { "id": "b", "tekst": "Mer kraftutbygging", "beskrivelse": "Raskere konsesjoner for vind og vann.", "kapital": 1,
+          "effekter": [{ "var": "spak_kraftutbygging", "v": 0.8, "q": -1 }], "overskrift": "Regjeringen vil bygge ut kraft. Vindkraftmotstanden våkner" },
+        { "id": "c", "tekst": "Strømsparekampanje", "beskrivelse": "«Dusj kortere.»", "kapital": 0,
+          "effekter": [{ "var": "stromforbruk", "v": -0.2, "q": 2 }, { "var": "mediestorm", "v": 0.3, "q": 1 }], "engangs": 0.05, "overskrift": "Regjeringen ber folk dusje kortere" }
+      ]
+    },
+    {
+      "id": "ungbolig", "tittel": "Unge utestengt fra boligmarkedet", "trigger": { "var": "boligpriser", "over": 106 }, "fra": 2, "gjentas": 8, "heat": 1, "vekst": 0.4,
+      "tekst": "En gjennomsnittlig toroms koster nå 14 årslønner for en førstegangskjøper.",
+      "ignorert": [{ "var": "ung_bolig", "v": 0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Senk egenkapitalkravet", "beskrivelse": "Lettere å låne.", "kapital": 0,
+          "effekter": [{ "var": "boligpriser", "v": 0.4, "q": 6 }, { "var": "gjeld", "v": 0.4, "q": -1 }, { "var": "ung_bolig", "v": -0.2, "q": 4 }], "overskrift": "Lavere egenkapitalkrav. Boligprisene stiger enda mer" },
+        { "id": "b", "tekst": "Statlige startlån", "beskrivelse": "Husbanken låner ut mer.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "ung_bolig", "v": -0.5, "q": 8 }], "kostAar": 1, "kostQ": 8, "overskrift": "Flere unge får startlån" },
+        { "id": "c", "tekst": "Bygg mer", "beskrivelse": "Enklere regulering. Virker om flere år.", "kapital": 1,
+          "effekter": [{ "var": "spak_boligregulering", "v": 1.0, "q": -1 }], "overskrift": "Byggeboom varslet. Naboene klager allerede" }
+      ]
+    },
+    {
+      "id": "helsekoer_sak", "tittel": "Ventetidene eksploderer", "trigger": { "var": "helsekoer", "over": 15 }, "fra": 2, "gjentas": 8, "heat": 2, "vekst": 0.5,
+      "tekst": "Pasienter venter et halvt år på operasjon. Sykefraværet vokser imens.",
+      "ignorert": [{ "var": "opplevd_helse", "v": -0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Kjøp operasjoner fra private", "beskrivelse": "Raskt og dyrt.", "kapital": 1,
+          "effekter": [{ "var": "helsekoer", "v": -0.6, "q": 4 }, { "var": "privathelse", "v": 0.3, "q": 4 }], "kostAar": 2, "kostQ": 4, "overskrift": "Staten kjøper operasjoner fra private" },
+        { "id": "b", "tekst": "+5 mrd. til sykehusene", "beskrivelse": "Mer kapasitet. Tar tid.", "kapital": 0, "standard": true,
+          "spak": { "spak_helse": 5 }, "overskrift": "Sykehusene får 5 milliarder" },
+        { "id": "c", "tekst": "Opprett pasientforløpsdirektorat", "beskrivelse": "Noen må ha ansvaret.", "kapital": 0,
+          "effekter": [{ "var": "byrakrati", "v": 0.4, "q": -1 }, { "var": "opplevd_helse", "v": 0.2, "q": 1 }], "kostAar": 0.2, "kostQ": -1, "overskrift": "Nytt direktorat skal korte ned køene. Første møte om et halvt år" }
+      ]
+    },
+    {
+      "id": "flom", "tittel": "Flom i Gudbrandsdalen", "sjanse": 0.06, "fra": 1, "gjentas": 8, "heat": 3, "vekst": 0.5,
+      "tekst": "Hus er tatt av vannet og veier er brutt. Ordføreren sier at staten har sviktet.",
+      "utlop": { "kvartaler": 1, "effekter": [{ "var": "tillit", "v": -0.4, "q": 4 }, { "var": "etterslep", "v": 0.3, "q": -1 }], "overskrift": "Flomofrene venter fortsatt på hjelp" },
+      "valg": [
+        { "id": "a", "tekst": "Krisepakke", "beskrivelse": "3 mrd. kr til gjenoppbygging.", "kapital": 0, "standard": true,
+          "effekter": [{ "var": "tillit", "v": 0.3, "q": 4 }], "engangs": 3, "overskrift": "Statsministeren i gummistøvler: – Vi stiller opp" },
+        { "id": "b", "tekst": "Bygg flomvern for framtiden", "beskrivelse": "Dyrt nå, billigere neste gang.", "kapital": 1,
+          "effekter": [{ "var": "beredskap", "v": 0.5, "q": -1 }, { "var": "tillit", "v": 0.1, "q": 4 }], "engangs": 1, "kostAar": 1.5, "kostQ": 8, "overskrift": "Milliarder til flomvern" }
+      ]
+    },
+    {
+      "id": "laererstreik", "tittel": "Lærerstreik", "sjanse": 0.05, "fra": 2, "gjentas": 8, "heat": 2, "vekst": 0.6,
+      "tekst": "Lærerne har gått ut i streik. 300 000 elever er hjemme.",
+      "utlop": { "kvartaler": 2, "valg": "b" },
+      "valg": [
+        { "id": "a", "tekst": "Gi lærerne det de krever", "beskrivelse": "+2 mrd. kr i året.", "kapital": 0,
+          "spak": { "spak_skole": 2 }, "overskrift": "Streiken over: lærerne vant" },
+        { "id": "b", "tekst": "Tvungen lønnsnemnd", "beskrivelse": "Streiken stoppes ved lov.", "kapital": 2, "standard": true,
+          "effekter": [{ "var": "laerermangel", "v": 0.3, "q": 8 }, { "var": "streik", "v": 0.5, "q": 2 }], "overskrift": "Tvangslønnsnemnd. Lærerne: – Vi glemmer ikke" }
+      ]
+    }
+  ]
+}

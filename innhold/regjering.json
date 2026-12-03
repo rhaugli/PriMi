@@ -1,0 +1,26 @@
+{
+  "beskrivelse": "Regjeringen. Fiktive personer. Ekte politikere med parodinavn kommer i et eget, utskiftbart persongalleri senere.",
+  "statsrader": [
+    { "id": "finans", "tittel": "Finansminister", "navn": "Kjell Kronesen", "farge": "#1F4E79", "replikk": "Statsminister, regnestykket går ikke opp. Det gjør det aldri." },
+    { "id": "helse", "tittel": "Helseminister", "navn": "Vibeke Ventelund", "farge": "#0F766E", "replikk": "Vi trenger mer penger. Og flere folk. Og helst i går." },
+    { "id": "justis", "tittel": "Justisminister", "navn": "Arne Arrestad", "farge": "#334155", "replikk": "Folk må føle seg trygge. Om de er det, er en annen sak." },
+    { "id": "kunnskap", "tittel": "Kunnskapsminister", "navn": "Pernille Pisa-Hansen", "farge": "#7C3AED", "replikk": "PISA-tallene kommer snart. Jeg sier det bare." },
+    { "id": "samferdsel", "tittel": "Samferdselsminister", "navn": "Bjørn Bomstad", "farge": "#B45309", "replikk": "Alle vil ha vei. Ingen vil betale for den." },
+    { "id": "energi", "tittel": "Energiminister", "navn": "Kari Kilowatt-Berg", "farge": "#CA8A04", "replikk": "Strømmen er billig, helt til den ikke er det." },
+    { "id": "landbruk", "tittel": "Landbruksminister", "navn": "Ola Traktorsen", "farge": "#4D7C0F", "replikk": "Bøndene står utenfor. Med traktorene." },
+    { "id": "kommunal", "tittel": "Kommunalminister", "navn": "Siri Sammenslåen", "farge": "#9D174D", "replikk": "356 kommuner, 356 meninger." },
+    { "id": "forsvar", "tittel": "Forsvarsminister", "navn": "Geir Garnison", "farge": "#3F6212", "replikk": "Allierte ser på oss. Og på budsjettet vårt." },
+    { "id": "naering", "tittel": "Næringsminister", "navn": "Mona Marked", "farge": "#0E7490", "replikk": "Næringslivet trenger forutsigbarhet. Og helst skattelette." },
+    { "id": "arbeid", "tittel": "Arbeids- og sosialminister", "navn": "Per Trygdeby", "farge": "#BE123C", "replikk": "NAV har en løsning. Den er bare ikke ferdig ennå." },
+    { "id": "klima", "tittel": "Klima- og miljøminister", "navn": "Lise Utslippsvik", "farge": "#15803D", "replikk": "Klimamålet er ambisiøst. Spesielt for oss." },
+    { "id": "pressesjef", "tittel": "Pressesjef", "navn": "Tor Talepunkt", "farge": "#B3261E", "replikk": "Journalistene ringer. Hva skal jeg si?" },
+    { "id": "statssekretar", "tittel": "Statssekretær", "navn": "Hanne Hastesak", "farge": "#475569", "replikk": "Det ligger en ny mappe på pulten din." }
+  ],
+  "avsendere": {
+    "strom": "energi", "smelteverk": "naering", "gjeng": "justis", "aksjer": "pressesjef", "fode": "helse", "bonde": "landbruk",
+    "ulv": "klima", "bom": "samferdsel", "rente": "finans", "investorer": "finans", "nav_it": "arbeid", "fastlege": "helse",
+    "laerer": "kunnskap", "ks": "kommunal", "nato": "forsvar", "direktorat": "statssekretar", "jordmodre": "helse",
+    "bom_likebehandling": "samferdsel", "bom_regning": "samferdsel", "aksjer_epost": "pressesjef", "smelteverk_frist": "naering",
+    "stromrekord": "energi", "ungbolig": "kommunal", "helsekoer_sak": "helse", "flom": "justis", "laererstreik": "kunnskap"
+  }
+}

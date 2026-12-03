@@ -1,7 +1,8 @@
 // Kjører simuleringen uten nettleser: sjekker at tallene holder seg fornuftige.
+// Robotene spiller gjennom de samme trekkene som spilleren (utfor), slik AI-partier skal i multiplayer.
 // Bruk: node verktoy/test-motor.mjs [antall spill]
 import { readFileSync } from 'node:fs';
-import { kompiler, nyttSpill, simuler, velg, vis, valgresultat, DELEGERING } from '../web/motor.js';
+import { kompiler, nyttSpill, utfor, spillAv, vis, valgresultat, DELEGERING } from '../web/motor.js';
 
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
 const M = kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), { saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker], stortinget: les('innhold/stortinget.json') });
@@ -30,16 +31,17 @@ function spill(seed, strategi) {
         valg = r < 5 ? sak.valg[r % sak.valg.length].id : r < 8 ? 'del:' + Object.keys(DELEGERING)[r % 5] : null;
       }
       if (strategi === 'flink' && S.ko.length >= 5) valg = a.heat >= 3 ? 'del:' + (M.saker[a.id].kommune ? 'kommunene' : 'ekspertgruppe') : null;
-      if (valg) velg(M, S, a.id, valg);
+      if (valg) utfor(M, S, { t: 'velg', sak: a.id, valg });
     }
+    const spak = (id, verdi) => { const f = utfor(M, S, { t: 'spak', id, verdi }); if (f?.feil) throw new Error(f.feil); };
     if ((strategi === 'gavmild' || strategi === 'flink') && S.kvartal === 3) {
-      Object.assign(S.spaker, { spak_inntektsskatt: -2, spak_helse: 10, spak_oljepenger: 3.4, spak_matmoms: 10 });
+      for (const [id, v] of Object.entries({ spak_inntektsskatt: -2, spak_helse: 10, spak_oljepenger: 3.4, spak_matmoms: 10 })) spak(id, v);
     }
     if (strategi === 'tilfeldig' && S.kvartal % 4 === 3) {
-      S.spaker.spak_oljepenger = 2.7 + ((seed % 5) - 2) * 0.3;
-      S.spaker.spak_helse = ((seed % 7) - 3) * 4;
+      spak('spak_oljepenger', 2.7 + ((seed % 5) - 2) * 0.3);
+      spak('spak_helse', ((seed % 7) - 3) * 4);
     }
-    const r = simuler(M, S);
+    utfor(M, S, { t: 'simuler' });
     rad.push(VIS.map((id) => vis(M, S, id)));
     if (S.x.some((v) => !Number.isFinite(v))) throw new Error('NaN i tilstand, frø ' + seed);
   }
@@ -53,6 +55,22 @@ rad.forEach((r, i) => console.log(String(i + 1).padStart(7) + ' | ' + r.map((v) 
 console.log('Fond', Math.round(S.penger.fond), 'Gjeld', Math.round(S.penger.gjeld), 'Kapital', S.kapital);
 console.log('Siste regnskap', Object.fromEntries(Object.entries(S.logg.at(-1).regnskap).map(([k, v]) => [k, +v.toFixed(1)])));
 console.log('Overskrifter:', S.logg.slice(1, 4).map((l) => l.overskrifter));
+
+// Trekkloggen: et spill skal kunne spilles av på nytt fra frø og trekk, og gi nøyaktig samme tilstand.
+// Det er det multiplayer bygger på. Prøv også et trekk som ikke er lov.
+for (const [frø, strat] of [[42, 'tilfeldig'], [7, 'flink'], [11, 'populist']]) {
+  const { S: original } = spill(frø, strat);
+  const kopi = spillAv(M, { seed: original.seed, parti: original.parti }, original.trekk);
+  if (JSON.stringify(kopi) !== JSON.stringify(original)) {
+    console.log(`FEIL: avspilling av frø ${frø} (${strat}) ga en annen tilstand.`);
+    process.exitCode = 1;
+  }
+}
+const juks = nyttSpill(M, { seed: 1 });
+const avvist = [{ t: 'velg', sak: 'finnes_ikke', valg: 'a' }, { t: 'spak', id: 'spak_co2', verdi: 0 }, { t: 'budsjettAvtale', parti: 'x' }, { t: 'slett_alt' }]
+  .filter((tr) => utfor(M, juks, tr)?.feil).length;
+console.log(`Avspilling: 3 av 3 spill like. Ugyldige trekk avvist: ${avvist} av 4.`);
+if (avvist !== 4 || juks.trekk.length) process.exitCode = 1;
 
 // Mange spill: spenn og stabilitet.
 const t0 = performance.now();

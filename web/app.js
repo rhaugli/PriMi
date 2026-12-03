@@ -1,14 +1,15 @@
 // PriMi – brukergrensesnitt. All spillogikk ligger i motor.js.
 import * as motor from './motor.js';
+import { regnHusholdning, sitat, stemmeTekst, ansiktFor } from './husholdninger.js';
 
 const LAGRING = 'primi-lagring-v1';
 const PARTIER = ['Arbeiderpartiet', 'Høyre', 'Fremskrittspartiet', 'Senterpartiet', 'SV', 'Rødt', 'Venstre', 'KrF', 'MDG'];
 const HEAT = ['🕯️', '🕯️', '⚠️', '🔥'];
 
-let M, S, R = { statsrader: [], avsendere: {} };
+let M, S, R = { statsrader: [], avsendere: {} }, H = { husholdninger: [], sitater: {} };
 let fane = 'innboks';
 let visMer = false;
-let aapentTall = null;
+let spor = [];
 let demo = false;
 
 const $ = (s) => document.querySelector(s);
@@ -21,12 +22,13 @@ const navn = (id) => M.kart.variabler[M.idx[id]]?.navn ?? id;
 
 async function start() {
   try {
-    const [kart, kal, faste, tilfeldige, regjering, stortinget] = await Promise.all(
-      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json'].map((u) =>
+    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger] = await Promise.all(
+      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json'].map((u) =>
         fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
     M = motor.kompiler(kart, kal, { saker: [...faste.saker, ...tilfeldige.saker], stortinget });
     R = regjering;
+    H = husholdninger;
   } catch (e) {
     $('#laster').textContent = 'Klarte ikke å laste spilldata: ' + e.message;
     return;
@@ -43,6 +45,13 @@ async function start() {
   if (location.hash === '#demo-landet') { fane = 'landet'; motor.simuler(M, S); tegn(); }
   if (location.hash === '#demo-storting') { fane = 'storting'; S.reformForslag = { spak_co2: 3 }; tegn(); }
   if (location.hash === '#demo-budsjett') { fane = 'budsjett'; motor.simuler(M, S); S.spaker.spak_inntektsskatt = -2; S.spaker.spak_helse = 5; tegn(); }
+}
+
+// Alle handlinger går gjennom motorens trekk, slik at spillet kan spilles av på nytt (og senere deles i multiplayer).
+function trekk(tr) {
+  const r = motor.utfor(M, S, tr);
+  if (r?.feil) toast(r.feil); else lagre();
+  return r;
 }
 
 function lagre() {
@@ -155,29 +164,24 @@ function tegnLandet() {
     const na = S.sisteVis[v.id];
     const d = na - forrige[v.id];
     const hist = S.logg.map((l) => l.vis[v.id]);
-    const aapen = aapentTall === v.id;
-    const forkl = (S.forklaring[v.id] || []).map((b) => {
-      const n = b.id === '_beslutninger' ? 'Dine beslutninger' : navn(b.id);
-      return `<span><span class="${b.b > 0 ? 'opp' : 'ned'}">${b.b > 0 ? '▲' : '▼'}</span> ${esc(n)}</span>`;
-    }).join('');
-    return `<button class="tall${aapen ? ' aapen' : ''}" type="button" data-tall="${v.id}">
+    return `<button class="tall" type="button" data-spor="${v.id}">
       <span class="navn">${esc(v.navn)}</span>
       <span class="verdi">${esc(motor.formater(na, v))}</span>
       <span class="endring ${endringKlasse(d, v.god, v.des)}">${endringTekst(d, v.des)}</span>
       <span class="${endringKlasse(d, v.god, v.des)}">${sparkline(hist)}</span>
-      ${aapen ? `<span class="hvorfor"><b>Hvorfor? Dette trekker ${esc(v.navn.toLowerCase())} opp ▲ eller ned ▼:</b>${forkl || '<span class="noyt">Ingen store krefter i sving akkurat nå.</span>'}</span>` : ''}
     </button>`;
   };
   const hoved = M.visning.filter((v) => v.nivaa === 'hoved' && v.id !== 'oppslutning');
   const mer = M.visning.filter((v) => v.nivaa === 'mer');
   const r = S.logg.at(-1).regnskap;
   $('#innhold').innerHTML = `
+    ${husRad()}
     <div class="penger">
       <div><b>${nb(S.penger.fond)}</b><span>Oljefondet, mrd.</span></div>
       <div><b>${nb(S.spaker.spak_oljepenger, 1)} %</b><span>Uttak (regel: 3 %)</span></div>
       <div><b>${r ? (r.balanse >= 0 ? '+' : '') + nb(r.balanse) : '–'}</b><span>Siste kvartal, mrd.</span></div>
     </div>
-    <p class="seksjon-tittel">Nøkkeltall · trykk for å se hvorfor</p>
+    <p class="seksjon-tittel">Nøkkeltall · trykk og følg sporet bakover</p>
     <div class="kort-rutenett">${kort(M.visningMap.oppslutning)}${hoved.map(kort).join('')}</div>
     <button class="lenke" type="button" id="vismer">${visMer ? 'Skjul flere tall' : `Vis ${mer.length} flere tall`}</button>
     ${visMer ? `<div class="kort-rutenett">${mer.map(kort).join('')}</div>` : ''}`;
@@ -389,6 +393,140 @@ function visSak(id) {
     <button class="sekundaer" type="button" data-angre="${id}">${valgt ? 'Angre valget' : 'Ignorer saken'}</button>`);
 }
 
+// ---------- Husholdningene ----------
+
+const husAnsikt = (h, stor) => ansikt({ navn: h.navn.replace(' og ', ' '), farge: h.farge }, stor);
+const kr = (v) => `${v >= 0 ? '+' : '−'}${nb(Math.abs(Math.round(v / 10) * 10))} kr`;
+
+function husRad() {
+  if (!H.husholdninger.length) return '';
+  const kort = (h) => {
+    const r = regnHusholdning(M, S, h);
+    const sum = Math.abs(r.sum) < 10 ? '<span class="noyt">Ingen endring ennå</span>' : `<span class="${r.sum > 0 ? 'opp' : 'ned'}">${kr(r.sum)}/mnd</span>`;
+    return `<button class="hus" type="button" data-hus="${h.id}">
+      <span class="hus-topp">${husAnsikt(h)}<b>${esc(h.navn)}, ${h.alder}</b></span>
+      <span class="hsted">${esc(stor(h.yrke))}, ${esc(h.sted)}</span>
+      <span class="hsum">${sum}</span>
+      <span class="hhumor">${ansiktFor(r.stemning)} ${esc(stemmeTekst(r.stemning))}</span>
+    </button>`;
+  };
+  return `<p class="seksjon-tittel">Folket · lommeboka sammenlignet med da du tok over</p>
+    <div class="husrad">${H.husholdninger.map(kort).join('')}</div>`;
+}
+
+function visHusholdning(id) {
+  const h = H.husholdninger.find((x) => x.id === id);
+  const r = regnHusholdning(M, S, h);
+  const poster = r.poster.filter((p) => Math.abs(p.kr) >= 10);
+  const hverdag = r.hverdag.map((x) => {
+    const endret = Math.abs(x.na - x.fra) >= 0.5 * Math.pow(10, -x.vis.des);
+    return `<tr><td>${esc(x.navn)}</td><td class="${!endret ? 'noyt' : x.verdi > 0 ? 'opp' : 'ned'}">${esc(motor.formater(x.na, x.vis))}</td><td class="noyt">var ${esc(motor.formater(x.fra, x.vis))}</td></tr>`;
+  }).join('');
+  aapneArk(`
+    <div class="ark-topp"><div class="replikk">${husAnsikt(h, true)}<div><h2>${esc(h.navn)}, ${h.alder}</h2><span>${esc(stor(h.yrke))}, ${esc(h.sted)}</span></div></div>
+      <button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    <p>${esc(h.tekst)}</p>
+    <p class="notat">«${esc(sitat(H, S, r))}»</p>
+    <p class="seksjon-tittel">Lommeboka per måned, sammenlignet med da du tok over</p>
+    ${poster.length ? `<table class="regnskap">${poster.map((p) => `<tr><td>${esc(p.navn)}</td><td class="${p.kr > 0 ? 'opp' : 'ned'}">${kr(p.kr)}</td></tr>`).join('')}
+      <tr class="sum"><td>Til sammen</td><td class="${r.sum >= 0 ? 'opp' : 'ned'}">${kr(r.sum)}</td></tr></table>`
+      : '<p class="noyt">Ingenting har endret seg ennå.</p>'}
+    ${hverdag ? `<p class="seksjon-tittel">Det de bryr seg om utenom penger</p><table class="regnskap">${hverdag}</table>` : ''}
+    <p class="seksjon-tittel">Ved neste valg</p>
+    <p><span class="stor-ansikt">${ansiktFor(r.stemning)}</span> ${esc(stemmeTekst(r.stemning))}</p>
+    <p class="noyt" style="font-size:13px">Grove anslag. Husholdningene påvirker ikke simuleringen. De viser hva tallene betyr for vanlige folk. Lønn mot prisene følger kjøpekraften, som også tar med seg mye av det andre.</p>`);
+}
+
+function folkeRost(kvartal) {
+  if (!H.husholdninger.length) return '';
+  const h = H.husholdninger[kvartal % H.husholdninger.length];
+  const r = regnHusholdning(M, S, h);
+  return `<div class="folkerost">${husAnsikt(h)}<p><b>${esc(h.navn)} (${h.alder}), ${esc(h.yrke)}, ${esc(h.sted)}:</b> «${esc(sitat(H, S, r))}»</p></div>`;
+}
+
+// ---------- Konsekvenssporing ----------
+
+const FORSINKELSE = ['med en gang', 'etter et kvartal', 'etter ett til to år', 'etter flere år'];
+
+function nivaa(x) {
+  const a = Math.abs(x);
+  if (a < 0.1) return 'normalt nivå';
+  return `${a < 0.5 ? 'litt ' : a < 1.5 ? '' : 'langt '}${x > 0 ? 'over' : 'under'} normalt`;
+}
+const stor = (t) => t[0].toUpperCase() + t.slice(1);
+
+function sporEnde(a) {
+  const k = M.kal.penger;
+  const gaa = (f, t) => `<button class="sekundaer" type="button" data-gaa="${f}">${t}</button>`;
+  if (a.ende === 'spak') {
+    const s = M.spakMap[a.id];
+    const v = S.spaker[a.id];
+    if (s.gruppe === 'Reform') return `<div class="ende"><b>Dette bestemmer du selv</b> gjennom reformer i Stortinget. Nå: ${esc(s.trinn[v])}.${gaa('storting', 'Til Stortinget')}</div>`;
+    const endret = Math.abs(v - s.standard) > 1e-9;
+    return `<div class="ende"><b>Dette bestemmer du selv</b> i statsbudsjettet. Nå: ${esc(spakTekst(s, v))}${endret ? ` (da du tok over: ${esc(spakTekst(s, s.standard))})` : ', som da du tok over'}.${gaa('budsjett', 'Til budsjettet')}</div>`;
+  }
+  if (a.ende === 'ekstern') return '<div class="ende"><b>Verden utenfor.</b> Dette styrer du ikke. Du kan bare dempe virkningene for folk.</div>';
+  if (a.ende === 'trend') return `<div class="ende"><b>En langsom trend.</b> ${esc(a.beskrivelse)}</div>`;
+  if (a.id === 'statsgjeld') {
+    return `<div class="ende"><b>Statskassen.</b> Statsgjelden er ${nb(S.penger.gjeld)} mrd. kr. Da du tok over, var den ${nb(k.gjeld)} mrd. Den vokser når statskassen går i minus, og ny gjeld koster renter.${gaa('budsjett', 'Til budsjettet')}</div>`;
+  }
+  if (a.id === 'budsjettbalanse') {
+    const r = S.logg.at(-1).regnskap;
+    if (!r || r.spakNetto === undefined) return '<div class="ende"><b>Statskassen.</b> Regnskapet kommer etter neste kvartal.</div>';
+    const rad = (t, v) => Math.abs(v) < 0.05 ? '' : `<tr><td>${t}</td><td class="${v >= 0 ? 'opp' : 'ned'}">${v >= 0 ? '+' : '−'}${nb(Math.abs(v), 1)}</td></tr>`;
+    const deler = rad('Skatter, avgifter og budsjettposter du har endret', r.spakNetto) + rad('Tiltak fra sakene', -r.tiltak)
+      + rad('Strømtiltak', -r.stromtiltak) + rad('Engangsutgifter', -r.engangs) + rad('Renter på ny gjeld', -r.renter)
+      + rad('Oljepenger brukt utover dagens uttak', -r.ekstraOlje);
+    return `<div class="ende"><b>Statskassen.</b> Dette er bare det du har bestemt. Konjunkturer og strømpris er holdt utenfor.</div>
+      <p class="seksjon-tittel">Politikken din i statskassen forrige kvartal (mrd. kr)</p>
+      ${deler ? `<table class="regnskap">${deler}</table>` : '<p class="noyt">Du har ikke endret noe som koster eller gir penger.</p>'}`;
+  }
+  if (a.type === 'spak') return '<div class="ende"><b>Et politisk virkemiddel.</b> Det endres av valgene du tar i sakene.</div>';
+  return '';
+}
+
+function visSpor() {
+  const id = spor.at(-1);
+  const a = motor.arsaker(M, S, id);
+  const v = M.visningMap[id];
+  let verdi, endring;
+  if (v) {
+    const fra = S.logg.length > 1 ? S.logg.at(-2).vis[id] : S.sisteVis[id];
+    verdi = motor.formater(S.sisteVis[id], v);
+    endring = `<span class="${endringKlasse(S.sisteVis[id] - fra, v.god, v.des)}">${endringTekst(S.sisteVis[id] - fra, v.des)}</span>`;
+  } else if (M.spakMap[id]) {
+    const s = M.spakMap[id];
+    verdi = s.trinn ? s.trinn[S.spaker[id]] : spakTekst(s, S.spaker[id]);
+    endring = '';
+  } else {
+    verdi = stor(nivaa(a.x));
+    endring = `<span class="noyt">${Math.abs(a.endring) < 0.02 ? 'uendret' : a.endring > 0 ? 'steg' : 'falt'} siden sist</span>`;
+  }
+  const maks = Math.max(0.01, ...a.bidrag.map((b) => Math.abs(b.b)), ...a.beslutninger.map((b) => Math.abs(b.v)));
+  const stolpe = (b) => `<span class="stolpe"><i style="width:${Math.max(4, Math.round(Math.abs(b) / maks * 100))}%"></i></span>`;
+  const pil = (b) => `<span class="pil">${b > 0 ? '▲' : '▼'}</span>`;
+  const rader = a.beslutninger.map((b) => `<div class="aarsak beslutning">${pil(b.v)}
+      <span class="atekst"><b>${esc(b.k)}</b><small>Beslutning eller hendelse · trekker ${b.v > 0 ? 'opp' : 'ned'} nå</small></span>${stolpe(b.v)}<span></span></div>`)
+    .concat(a.bidrag.slice(0, 7).map((b) => `<button class="aarsak" type="button" data-spor="${b.id}">${pil(b.b)}
+      <span class="atekst"><b>${esc(b.navn)}</b><small>${esc(stor(nivaa(S.x[M.idx[b.id]])))} · virker ${FORSINKELSE[b.f]}${b.n ? ` · ${esc(b.n)}` : ''}</small></span>${stolpe(b.b)}<span class="videre">›</span></button>`));
+  let retning = '';
+  if (a.mal !== undefined) {
+    const d = a.mal - a.x;
+    retning = Math.abs(d) < 0.03 ? 'Kreftene er i balanse. Tallet holder seg omtrent her.' : `Kreftene trekker videre ${d > 0 ? 'opp ▲' : 'ned ▼'}. Tallet flytter seg gradvis dit.`;
+  }
+  const typ = M.kart.typer.find((t) => t.id === a.type);
+  aapneArk(`
+    <div class="ark-topp"><h2>${esc(a.navn)}</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    ${spor.length > 1 ? `<nav class="sti" aria-label="Sporet så langt">${spor.map((s, i) => i < spor.length - 1
+      ? `<button type="button" data-spor-til="${i}">${esc(navn(s))}</button>` : `<b>${esc(navn(s))}</b>`).join('<span aria-hidden="true">‹</span>')}</nav>` : ''}
+    <div class="spor-topp"><div><span class="verdi">${esc(verdi)}</span>${endring}</div><span class="noyt">${sparkline(a.historikk)}</span></div>
+    <p>${esc(a.beskrivelse)} <span class="noyt">${esc(typ?.navn ?? '')}: ${esc(typ?.beskrivelse.toLowerCase() ?? '')}</span></p>
+    ${sporEnde(a)}
+    ${rader.length ? `<p class="seksjon-tittel">Dette trekker opp ▲ og ned ▼ nå${spor.length === 1 ? ' · trykk for å gå videre bakover' : ''}</p>
+      <div class="aarsaker">${rader.join('')}</div>` : a.ende ? '' : '<p class="noyt">Ingen store krefter i sving akkurat nå.</p>'}
+    ${retning ? `<p class="noyt">${retning}</p>` : ''}`);
+}
+
 function visAvis(rapport) {
   const [forside, ...resten] = rapport.overskrifter.length ? rapport.overskrifter : ['Rolig kvartal i Norge'];
   const fra = S.logg.at(-2)?.vis.oppslutning ?? rapport.vis.oppslutning;
@@ -401,6 +539,7 @@ function visAvis(rapport) {
       <div class="saker-liten">${resten.map((o) => `<p>${esc(o)}</p>`).join('')}</div>
       <div class="maling"><b>${nb(rapport.vis.oppslutning, 1)} %</b>
         <span>Ny måling for regjeringen. <span class="${d >= 0 ? 'opp' : 'ned'}">${d >= 0 ? '+' : ''}${nb(d, 1)}</span> fra forrige.</span></div>
+      ${folkeRost(rapport.kvartal)}
     </article>
     ${rapport.budsjett ? `<p class="seksjon-tittel">${rapport.budsjett.vedtatt ? 'Stortinget vedtok budsjettet' : 'Budsjettet falt, ingenting av dette ble vedtatt'} (${rapport.budsjett.ja} mot ${rapport.budsjett.nei})</p>
       <table class="regnskap">${rapport.budsjett.endringer.map((e) => `<tr><td>${esc(e.navn)}</td><td>${esc(spakTekst(M.spaker.find((s) => s.id === e.id), e.til))}</td><td class="${e.mrdAar >= 0 ? 'opp' : 'ned'}">${e.mrdAar >= 0 ? '+' : '−'}${nb(Math.abs(e.mrdAar), 1)} mrd./år</td></tr>`).join('')}</table>
@@ -461,7 +600,7 @@ function visStart(kanAvbryte = false) {
     </ul>
     <div class="skjema"><label for="parti-valg">Ditt parti</label>
       <select id="parti-valg">${PARTIER.map((p) => `<option>${esc(p)}</option>`).join('')}</select></div>
-    <p class="noyt" style="font-size:13px">Versjon 0.1. Partiet er foreløpig bare et navn. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.2. Partiet er foreløpig bare et navn. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>`);
 }
 
@@ -497,34 +636,25 @@ function bindHendelser() {
   $('#innhold').addEventListener('click', (e) => {
     const sak = e.target.closest('button[data-sak]');
     if (sak) return visSak(sak.dataset.sak);
-    const tall = e.target.closest('[data-tall]');
-    if (tall) { aapentTall = aapentTall === tall.dataset.tall ? null : tall.dataset.tall; return tegnLandet(); }
+    const hus = e.target.closest('[data-hus]');
+    if (hus) return visHusholdning(hus.dataset.hus);
+    const tall = e.target.closest('[data-spor]');
+    if (tall) { spor = [tall.dataset.spor]; return visSpor(); }
     if (e.target.id === 'vismer') { visMer = !visMer; return tegnLandet(); }
-    if (e.target.id === 'nullstill') { S.spaker = { ...S.spakerVedtatt }; S.budsjettAvtaler = []; lagre(); return tegn(); }
+    if (e.target.id === 'nullstill') { trekk({ t: 'nullstill' }); return tegn(); }
     const trinn = e.target.closest('[data-trinn]');
-    if (trinn) {
-      const s = M.spakMap[trinn.dataset.trinn];
-      const mal = Math.min(s.max, Math.max(s.min, (S.reformForslag[s.id] ?? S.spaker[s.id]) + +trinn.dataset.d));
-      if (mal === S.spaker[s.id]) delete S.reformForslag[s.id]; else S.reformForslag[s.id] = mal;
-      lagre(); return tegnStorting();
-    }
+    if (trinn) { trekk({ t: 'reformTrinn', id: trinn.dataset.trinn, d: +trinn.dataset.d }); return tegnStorting(); }
     const avt = e.target.closest('[data-avtale]');
     if (avt) {
-      const id = avt.dataset.avtale;
-      if (avt.dataset.type === 'budsjett') {
-        const feil = motor.budsjettAvtale(M, S, id);
-        if (feil) return toast(feil);
-      } else {
-        const i = S.reformAvtaler.indexOf(id);
-        if (i < 0) S.reformAvtaler.push(id); else S.reformAvtaler.splice(i, 1);
-      }
-      lagre(); return tegn();
+      const t = avt.dataset.type === 'budsjett' ? 'budsjettAvtale' : 'reformAvtale';
+      if (trekk({ t, parti: avt.dataset.avtale })?.feil) return;
+      return tegn();
     }
-    if (e.target.closest('#forkast')) { S.reformForslag = {}; S.reformAvtaler = []; lagre(); return tegnStorting(); }
+    if (e.target.closest('#forkast')) { trekk({ t: 'forkast' }); return tegnStorting(); }
     if (e.target.closest('#leggfrem')) {
-      const r = motor.leggFrem(M, S);
-      if (r.feil) return toast(r.feil);
-      lagre(); tegn(); return visAvstemning(r);
+      const r = trekk({ t: 'leggFrem' });
+      if (r.feil) return;
+      tegn(); return visAvstemning(r);
     }
   });
 
@@ -532,23 +662,21 @@ function bindHendelser() {
   $('#innhold').addEventListener('input', (e) => {
     const id = e.target.dataset.spak;
     if (!id) return;
-    S.spaker[id] = +e.target.value;
     const o = document.getElementById('o-' + id);
-    o.textContent = spakTekst(M.spaker.find((s) => s.id === id), S.spaker[id]);
+    o.textContent = spakTekst(M.spakMap[id], +e.target.value);
     o.classList.add('endret');
   });
   $('#innhold').addEventListener('change', (e) => {
     const id = e.target.dataset.spak;
     if (!id) return;
-    lagre();
+    trekk({ t: 'spak', id, verdi: +e.target.value });
     tegnBudsjett();
     document.getElementById('s-' + id)?.focus();
   });
 
   $('#avslutt').addEventListener('click', () => {
     if (S.ferdig) return visValg();
-    const rapport = motor.simuler(M, S);
-    lagre();
+    const rapport = trekk({ t: 'simuler' });
     tegn();
     visAvis(rapport);
   });
@@ -559,15 +687,24 @@ function bindHendelser() {
     const t = e.target;
     if (t === $('#ark')) return S ? lukkArk() : undefined;
     if (t.closest('[data-lukk]')) return lukkArk();
+    const sp = t.closest('[data-spor]');
+    if (sp) {
+      const i = spor.indexOf(sp.dataset.spor);
+      spor = i >= 0 ? spor.slice(0, i + 1) : spor.concat(sp.dataset.spor);
+      return visSpor();
+    }
+    const til = t.closest('[data-spor-til]');
+    if (til) { spor = spor.slice(0, +til.dataset.sporTil + 1); return visSpor(); }
+    const gaa = t.closest('[data-gaa]');
+    if (gaa) { fane = gaa.dataset.gaa; lukkArk(); tegn(); window.scrollTo(0, 0); return; }
     const velg = t.closest('[data-velg]');
     if (velg) {
-      const feil = motor.velg(M, S, velg.dataset.sak, velg.dataset.velg);
-      if (feil) return toast(feil);
-      lagre(); lukkArk(); tegn();
+      if (trekk({ t: 'velg', sak: velg.dataset.sak, valg: velg.dataset.velg })?.feil) return;
+      lukkArk(); tegn();
       return;
     }
     const angre = t.closest('[data-angre]');
-    if (angre) { motor.angre(S, angre.dataset.angre); lagre(); lukkArk(); tegn(); return; }
+    if (angre) { trekk({ t: 'angre', sak: angre.dataset.angre }); lukkArk(); tegn(); return; }
     if (t.closest('[data-videre]')) { if (S.ferdig) visValg(); else lukkArk(); return; }
     if (t.closest('[data-bekreft-nytt]')) { $('#bekreft').hidden = false; return; }
     if (t.closest('[data-nytt]')) { visStart(); return; }

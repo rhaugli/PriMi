@@ -58,9 +58,13 @@ Spillet lagres i nettleseren. Et spill på mobilen og et spill på PC-en er derf
 | `innhold/saker.json`, `saker-tilfeldige.json` | Sakene i innboksen, med valg og konsekvenser |
 | `innhold/stortinget.json` | Partiene, setene, standpunktene og kravene deres |
 | `innhold/regjering.json` | Statsrådene som sender deg saker |
-| `web/motor.js` | Simuleringen. Ren logikk, kan kjøres uten nettleser |
+| `innhold/husholdninger.json` | Husholdningene og hva de sier |
+| `web/motor.js` | Simuleringen. Ren logikk, kan kjøres uten nettleser. Alle handlinger går gjennom trekk (`utfor`) |
+| `web/husholdninger.js` | Regner ut lommeboka og hverdagen til husholdningene |
 | `web/app.js`, `index.html`, `stil.css` | Grensesnittet |
 | `verktoy/test-motor.mjs` | Kjører hundrevis av spill med roboter som følger ulike strategier |
+| `verktoy/husholdning-test.mjs` | Viser hva husholdningene merker med ulike strategier |
+| `MULTIPLAYER.md` | Plan for multiplayer |
 
 Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i en Steam-versjon.
 
@@ -69,4 +73,4 @@ Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i
 ```
 node verktoy/test-motor.mjs
 ```
-Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill.
+Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill, hvis et spill ikke kan spilles av likt på nytt fra trekkloggen, eller hvis ugyldige trekk slipper gjennom.

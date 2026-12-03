@@ -1,0 +1,74 @@
+{
+  "beskrivelse": "Husholdningene. Fiktive, men typiske. Tallene er grove anslag per måned (kr) og per år (kWh, skattbar inntekt). De påvirker ikke simuleringen; de viser hva politikken betyr for lommeboka og hverdagen. «hensyn» sier hva de bryr seg om utenom penger: positivt tall betyr at det er bra når tallet stiger.",
+  "husholdninger": [
+    {
+      "id": "kari", "navn": "Kari", "alder": 34, "sted": "Bodø", "yrke": "sykepleier", "farge": "#0F766E",
+      "tekst": "Jobber turnus på Nordlandssykehuset, har boliglån og én gutt i tredje klasse.",
+      "netto": 38000, "skattbar": 620000, "lan": 2400000, "kwh": 15000, "mat": 6000, "drivstoff": 80, "bom": 0,
+      "hensyn": { "helsekoer": -0.6, "skoleresultater": 0.4 }
+    },
+    {
+      "id": "ivar", "navn": "Ivar", "alder": 67, "sted": "Valdres", "yrke": "pensjonist", "farge": "#B45309",
+      "tekst": "Enkemann på småbruk. Fyrer med strøm, kjører langt til butikken og venter på ny hofte.",
+      "netto": 23000, "skattbar": 340000, "kwh": 22000, "mat": 5000, "drivstoff": 120, "trygd": 28000,
+      "hensyn": { "helsekoer": -1, "fastlege": -0.5 }
+    },
+    {
+      "id": "amira", "navn": "Amira", "alder": 41, "sted": "Oslo", "yrke": "renholder", "farge": "#7C3AED",
+      "tekst": "Alenemor med to barn i en leid treroms på Furuset. Hver krone har en plan.",
+      "netto": 28000, "skattbar": 420000, "husleie": 14000, "kwh": 6000, "mat": 7500, "trygd": 3500,
+      "hensyn": { "ledighet": -1, "skoleresultater": 0.5, "kriminalitet": -0.5 }
+    },
+    {
+      "id": "tor", "navn": "Tor", "alder": 52, "sted": "Alver", "yrke": "prosessoperatør på Mongstad", "farge": "#334155",
+      "tekst": "God lønn, stort hus, lang pendlervei. Følger med på oljeprisen og ledighetstallene.",
+      "netto": 52000, "skattbar": 900000, "lan": 3200000, "kwh": 20000, "mat": 7000, "drivstoff": 250, "bom": 1500,
+      "hensyn": { "ledighet": -1 }
+    },
+    {
+      "id": "live", "navn": "Live og Sondre", "alder": 28, "sted": "Bergen", "yrke": "førstegangskjøpere", "farge": "#1F4E79",
+      "tekst": "Kjøpte leilighet i fjor med 15 prosent egenkapital fra besteforeldrene. Lånet er stort, renten er alt.",
+      "netto": 64000, "skattbar": 1100000, "lan": 4500000, "kwh": 10000, "mat": 8000, "drivstoff": 40, "bom": 900,
+      "hensyn": { "boligpriser": 0.6, "ledighet": -0.4 }
+    },
+    {
+      "id": "bente", "navn": "Bente", "alder": 58, "sted": "Inderøy", "yrke": "melkebonde", "farge": "#3F6212",
+      "tekst": "Driver gården sammen med sønnen. Fjøset trekker mye strøm, og traktoren går på diesel.",
+      "netto": 30000, "skattbar": 450000, "lan": 2000000, "kwh": 30000, "mat": 5000, "drivstoff": 300, "landbruk": 1500,
+      "hensyn": { "fastlege": -0.5 }
+    }
+  ],
+  "sitater": {
+    "lonn+": ["Lønna strekker seg lenger enn før. Det merkes i butikken.", "Vi har faktisk penger igjen den 20. Det har ikke skjedd på lenge."],
+    "lonn-": ["Alt blir dyrere, og lønna står stille. {kr} kroner mindre å rutte med hver måned.", "Jeg har sluttet å se på kvitteringen. Det blir bare trist."],
+    "skatt+": ["Skattekuttet merkes. {kr} kroner ekstra hver måned er ikke ingenting.", "Mer igjen på lønnsslippen. Det er det jeg forstår av politikk."],
+    "skatt-": ["Skatten gikk opp med {kr} kroner i måneden. Jeg håper de bruker dem fornuftig.", "Jeg betaler gjerne skatt. Men nå begynner det å svi."],
+    "rente+": ["Renten har gått ned. Banken sendte et brev, og det var for en gangs skyld hyggelig.", "Lavere rente. Vi puster litt lettere."],
+    "rente-": ["Renten har spist {kr} kroner i måneden. Banken sender brev, jeg sender ingenting tilbake.", "Hver gang Norges Bank snakker, får jeg vondt i magen."],
+    "strom+": ["Strømregningen er til å leve med igjen.", "Jeg slo på varmekablene på badet. Første gang i år."],
+    "strom-": ["Strømregningen er {kr} kroner høyere enn før. Vi går med ullgenser inne.", "Jeg ser på strømprisen før jeg setter på vaskemaskinen. Hver dag."],
+    "mat+": ["Matkurven er blitt billigere. Ungene merker ikke forskjell, men jeg gjør det.", "Billigere mat. Det er politikk jeg skjønner."],
+    "mat-": ["Handlekurven koster {kr} kroner mer i måneden. Vi har gått over til kjøttdeig.", "Butikken er blitt et sted jeg gruer meg til."],
+    "drivstoff+": ["Billigere å fylle tanken. Bilen er ikke luksus her, den er nødvendig.", "Dieselen ble billigere. Traktoren takker."],
+    "drivstoff-": ["Tanken koster {kr} kroner mer i måneden. Det går ikke buss hit.", "De i byen kan sykle. Jeg har fire mil til jobb."],
+    "bom+": ["Bommene er billigere. Jeg kjører samme vei, men smiler mer.", "Endelig rimeligere å komme seg på jobb."],
+    "bom-": ["Bompengene har økt. {kr} kroner i måneden bare for å komme på jobb.", "Jeg teller bomstasjoner som andre teller sauer."],
+    "trygd+": ["Pensjonen gikk opp. Det betyr mye for oss som har lite å gå på.", "Litt mer å leve av. Takk for det."],
+    "trygd-": ["Ytelsene er kuttet med {kr} kroner. Det er lett å kutte for dem som ikke trenger det.", "Jeg har jobbet hele livet. Nå føles det som jeg må be om lov."],
+    "landbruk+": ["Jordbruksoppgjøret var bedre enn fryktet. Vi fortsetter et år til.", "For en gangs skyld ser noen i Oslo at maten kommer fra et sted."],
+    "landbruk-": ["Landbruksstøtten er kuttet. Sønnen spør om det er vits å ta over.", "Vi produserer maten. Det burde telle for noe."],
+    "helsekoer+": ["Ventetiden på sykehuset har gått ned. Det merkes på jobb og hjemme.", "Jeg fikk time raskere enn ventet. Det trodde jeg ikke."],
+    "helsekoer-": ["Ventetiden har økt. Jeg har ventet så lenge at jeg har glemt hva jeg venter på.", "Køene vokser. Vi løper fortere på jobb, men det hjelper ikke."],
+    "ledighet+": ["Det er lett å få jobb nå. Folk rundt meg har fått fast stilling.", "Bedriften ansetter igjen. Det er et godt tegn."],
+    "ledighet-": ["Flere mister jobben. Jeg har begynt å oppdatere CV-en, bare i tilfelle.", "Det snakkes om nedbemanning i kantina. Ingen vet hvem som står for tur."],
+    "skoleresultater+": ["Skolen har fått det bedre. Læreren har tid til ungen min.", "Leksene gir mening igjen. Det må være noe som har skjedd."],
+    "skoleresultater-": ["Skolen sliter. Det er vikar annenhver dag.", "Ungen min lærer mindre enn jeg gjorde. Det er ikke greit."],
+    "fastlege+": ["Jeg har fått fastlege igjen. Han heter noe annet hver gang, men han finnes.", "Legekontoret svarer i telefonen. Det er nytt."],
+    "fastlege-": ["Vi har ikke fastlege. Nærmeste legevakt er en time unna.", "Fastlegen sluttet, og ingen tok over."],
+    "boligpriser+": ["Leiligheten er verdt mer enn vi betalte. Vi sover bedre om natta.", "Boligprisene stiger. Bra for oss, tøft for dem som kommer etter."],
+    "boligpriser-": ["Leiligheten er verdt mindre enn lånet. Vi kan ikke flytte nå.", "Vi kjøpte på toppen. Typisk."],
+    "kriminalitet+": ["Det er roligere i nabolaget. Ungene kan gå ut om kvelden igjen.", "Færre episoder ved T-banen. Det merkes."],
+    "kriminalitet-": ["Det er mer uro i nabolaget. Jeg henter ungene selv nå.", "Politiet kommer, men de kommer sent."],
+    "rolig": ["Jeg har ikke merket så mye ennå. Vi får se hva de finner på.", "Politikk er noe som skjer på TV. Hverdagen går som før.", "Jeg venter med å si noe til jeg ser regningen."]
+  }
+}

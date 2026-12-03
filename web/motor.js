@@ -33,7 +33,7 @@ export function kompiler(kart, kal, innhold) {
   const inn = ids.map(() => []);
   for (const e of kart.koblinger) {
     if (typ[idx[e.fra]] === 'spak' && REGNSKAP.has(e.til)) continue;
-    inn[idx[e.til]].push({ fra: idx[e.fra], w: e.s * g.vekt[e.k], lag: g.lag[e.f] });
+    inn[idx[e.til]].push({ fra: idx[e.fra], w: e.s * g.vekt[e.k], lag: g.lag[e.f], f: e.f, n: e.n });
   }
   // Demp variabler med mange påvirkninger, ellers kan løkker i kartet løpe løpsk.
   for (const liste of inn) {
@@ -94,8 +94,9 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     penger: { fond: k.penger.fond, gjeld: k.penger.gjeld, engangs: 0, kraftKo: [] },
     kapital: k.kapital.start,
     aktive: [], ferdige: {}, planlagt: [], ko: [],
-    logg: [], forklaring: {}, sisteVis: null, ferdig: false, valg: null, utenSaker,
+    logg: [], sistePuls: {}, sisteVis: null, ferdig: false, valg: null, utenSaker,
     reformForslag: {}, reformAvtaler: [], budsjettAvtaler: [], reformer: 0, nyheter: [],
+    trekk: [],
   };
   for (const [id, e] of Object.entries(k.eksterne)) S.x[M.idx[id]] = e.start || 0;
   const pris0 = k.penger.kraft.startPris;
@@ -164,6 +165,74 @@ export function angre(S, sakId) {
   S.ko = S.ko.filter((h) => h.sak !== sakId);
 }
 
+// ---------- Trekk: alle spillerhandlinger som data ----------
+// Hver handling er et lite JSON-objekt, for eksempel { t: 'velg', sak: 'strom', valg: 'a' }.
+// Med frø, parti og trekklisten kan hele spillet spilles av på nytt, likt hver gang. Det er
+// grunnmuren for multiplayer (se MULTIPLAYER.md): en server eller motspiller trenger bare trekkene.
+// Trekkene sjekkes, fordi de i multiplayer kan komme fra en klient vi ikke stoler på.
+// Robotene i verktoy/ bruker samme vei som spilleren.
+export function utfor(M, S, tr) {
+  const r = utforTrekk(M, S, tr);
+  if (!r?.feil && Array.isArray(S.trekk)) S.trekk.push(tr);
+  return r;
+}
+
+function utforTrekk(M, S, tr) {
+  if (S.ferdig) return { feil: 'Perioden er over.' };
+  const parti = (id) => M.ting.partier.some((p) => p.id === id);
+  switch (tr?.t) {
+    case 'velg': {
+      const a = S.aktive.find((x) => x.id === tr.sak);
+      if (!a || a.parkertTil !== undefined) return { feil: 'Saken ligger ikke i innboksen.' };
+      const finnes = typeof tr.valg === 'string' && (tr.valg.startsWith('del:') ? DELEGERING[tr.valg.slice(4)] : finnValg(M, tr.sak, tr.valg));
+      if (!finnes) return { feil: 'Ukjent valg.' };
+      const feil = velg(M, S, tr.sak, tr.valg);
+      return feil ? { feil } : null;
+    }
+    case 'angre': angre(S, tr.sak); return null;
+    case 'spak': {
+      const s = M.spakMap[tr.id];
+      if (!s || s.gruppe === 'Reform' || !Number.isFinite(+tr.verdi)) return { feil: 'Ukjent budsjettpost.' };
+      if (!erBudsjettKvartal(M, S)) return { feil: 'Budsjettet er låst.' };
+      S.spaker[tr.id] = klem(+tr.verdi, s.min, s.max);
+      return null;
+    }
+    case 'nullstill': S.spaker = { ...S.spakerVedtatt }; S.budsjettAvtaler = []; return null;
+    case 'budsjettAvtale': {
+      if (!parti(tr.parti)) return { feil: 'Ukjent parti.' };
+      const feil = budsjettAvtale(M, S, tr.parti);
+      return feil ? { feil } : null;
+    }
+    case 'reformTrinn': {
+      const s = M.spakMap[tr.id];
+      if (!s || s.gruppe !== 'Reform') return { feil: 'Ukjent reform.' };
+      const mal = klem((S.reformForslag[s.id] ?? S.spaker[s.id]) + Math.sign(tr.d), s.min, s.max);
+      if (mal === S.spaker[s.id]) delete S.reformForslag[s.id]; else S.reformForslag[s.id] = mal;
+      return null;
+    }
+    case 'reformAvtale': {
+      if (!parti(tr.parti)) return { feil: 'Ukjent parti.' };
+      const i = S.reformAvtaler.indexOf(tr.parti);
+      if (i < 0) S.reformAvtaler.push(tr.parti); else S.reformAvtaler.splice(i, 1);
+      return null;
+    }
+    case 'forkast': S.reformForslag = {}; S.reformAvtaler = []; return null;
+    case 'leggFrem': return leggFrem(M, S);
+    case 'simuler': return simuler(M, S);
+    default: return { feil: 'Ukjent trekk.' };
+  }
+}
+
+// Spill av et helt spill fra frø, parti og trekk. Gir samme tilstand som originalen.
+export function spillAv(M, { seed, parti }, trekk) {
+  const S = nyttSpill(M, { seed, parti });
+  trekk.forEach((tr, i) => {
+    const r = utfor(M, S, tr);
+    if (r?.feil) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
+  });
+  return S;
+}
+
 // ---------- Kvartalet simuleres ----------
 
 export function simuler(M, S) {
@@ -176,14 +245,14 @@ export function simuler(M, S) {
   // 1. Utfør spillerens handlinger.
   const { kalender } = koSummer(M, S);
   const over = Math.max(0, kalender - M.kal.kalender.plasser);
-  for (const h of S.ko) utfor(M, S, h, overskrifter, hendelser);
+  for (const h of S.ko) utforHandling(M, S, h, overskrifter, hendelser);
   S.ko = [];
   S.reformer = 0;
   overskrifter.push(...(S.nyheter || []));
   S.nyheter = [];
   if (over > 0) {
-    puls(M, S, 'slitasje', 0.3 * over, 4);
-    puls(M, S, 'koalisjon', -0.4 * over, 2);
+    puls(M, S, 'slitasje', 0.3 * over, 4, 0, 'Overbooket kalender');
+    puls(M, S, 'koalisjon', -0.4 * over, 2, 0, 'Overbooket kalender');
     hendelser.push(`Du tok ${over} sak${over > 1 ? 'er' : ''} for mye. Netter på kontoret, og partnerne fikk høre om vedtakene i nyhetene.`);
   }
 
@@ -193,7 +262,7 @@ export function simuler(M, S) {
   // 3. Samfunnet reagerer.
   const P = pulsVektor(M, S);
   pengerTilGraf(M, S);
-  grafSteg(M, S, P, true);
+  grafSteg(M, S, P);
 
   // 4. Pengene.
   const regnskap = pengeSteg(M, S);
@@ -232,27 +301,28 @@ export function simuler(M, S) {
   return rapport;
 }
 
-function utfor(M, S, h, overskrifter, hendelser) {
+function utforHandling(M, S, h, overskrifter, hendelser) {
   const sak = M.saker[h.sak];
   const a = S.aktive.find((x) => x.id === h.sak);
   if (!sak || !a) return;
   const anbefalt = sak.valg.find((v) => v.standard) || sak.valg[0];
 
   if (!h.valg.startsWith('del:')) {
-    bruk(M, S, finnValg(M, h.sak, h.valg), 1, overskrifter, true);
+    bruk(M, S, finnValg(M, h.sak, h.valg), 1, overskrifter, true, `«${sak.tittel}», valg ${h.valg.toUpperCase()}`);
     // En statsminister som tar saker selv, oppleves som handlekraftig, uansett hva som velges.
-    puls(M, S, 'mediestorm', -0.15, 1);
-    puls(M, S, 'tillit', 0.05, 2);
+    puls(M, S, 'mediestorm', -0.15, 1, 0, 'Du tok saker selv');
+    puls(M, S, 'tillit', 0.05, 2, 0, 'Du tok saker selv');
     lukk(S, a);
     return;
   }
   const type = h.valg.slice(4);
+  const kilde = `«${sak.tittel}»: ${DELEGERING[type].navn.toLowerCase()}`;
   S.kapital -= DELEGERING[type].kapital;
   const parker = (kv, merknad) => { a.parkertTil = S.kvartal + kv; a.merknad = merknad; a.heat = 1; };
   if (type === 'utvalg') {
     S.penger.engangs += 0.03;
-    puls(M, S, 'byrakrati', 0.1, 8);
-    puls(M, S, 'mediestorm', -0.2, 2);
+    puls(M, S, 'byrakrati', 0.1, 8, 0, kilde);
+    puls(M, S, 'mediestorm', -0.2, 2, 0, kilde);
     const v = sak.valg[Math.floor(neste(S) * sak.valg.length)];
     parker(6, `Utvalget har levert. 1 400 sider. Det anbefaler: «${v.tekst}».`);
     hendelser.push(`«${sak.tittel}» er sendt til et utvalg.`);
@@ -264,29 +334,29 @@ function utfor(M, S, h, overskrifter, hendelser) {
     parker(1, 'Høringen er over. 412 svar. 409 er imot, uansett hva det gjelder.');
   } else if (type === 'statssekretaer') {
     if (neste(S) < 0.15) {
-      puls(M, S, 'skandaler', 0.8, 1);
+      puls(M, S, 'skandaler', 0.8, 1, 0, kilde);
       overskrifter.push(`Statssekretær i hardt vær etter «${sak.tittel.toLowerCase()}»`);
     }
-    bruk(M, S, anbefalt, 0.6, null);
+    bruk(M, S, anbefalt, 0.6, null, false, kilde);
     lukk(S, a);
   } else if (type === 'konsulenter') {
     S.penger.engangs += 0.06;
-    puls(M, S, 'mediestorm', 0.2, 1);
-    puls(M, S, 'konsulenter', 0.3, 2);
-    bruk(M, S, anbefalt, 0.8, null);
+    puls(M, S, 'mediestorm', 0.2, 1, 0, kilde);
+    puls(M, S, 'konsulenter', 0.3, 2, 0, kilde);
+    bruk(M, S, anbefalt, 0.8, null, false, kilde);
     overskrifter.push(`Konsulentene fakturerte 60 millioner for «${sak.tittel.toLowerCase()}»`);
     lukk(S, a);
   } else if (type === 'kommunene') {
-    puls(M, S, 'kommuneokonomi', -0.4, 6);
+    puls(M, S, 'kommuneokonomi', -0.4, 6, 0, kilde);
     hendelser.push(`Kommunene har fått ansvaret for «${sak.tittel.toLowerCase()}». Pengene kommer i neste budsjett. Kanskje.`);
     lukk(S, a);
   }
 }
 
-function bruk(M, S, o, faktor, overskrifter, betal = false) {
+function bruk(M, S, o, faktor, overskrifter, betal = false, kilde) {
   if (!o) return;
   if (betal) S.kapital -= o.kapital || 0;
-  for (const e of o.effekter || []) puls(M, S, e.var, e.v * faktor, e.q, e.etter || 0);
+  for (const e of o.effekter || []) puls(M, S, e.var, e.v * faktor, e.q, e.etter || 0, kilde);
   for (const [id, d] of Object.entries(o.spak || {})) {
     const s = M.spaker.find((x) => x.id === id);
     S.spaker[id] = klem(S.spaker[id] + d * faktor, s.min, s.max);
@@ -304,27 +374,36 @@ function lukk(S, a) {
   S.ferdige[a.id] = S.kvartal;
 }
 
-function puls(M, S, id, v, q = 1, etter = 0) {
+// kilde: hvilken beslutning eller hendelse som ga utslaget, så konsekvenssporingen kan vise den.
+function puls(M, S, id, v, q = 1, etter = 0, kilde) {
   if (M.idx[id] === undefined) return;
-  S.pulser.push({ i: M.idx[id], v, igjen: q, etter });
+  const p = { i: M.idx[id], v, igjen: q, etter };
+  if (kilde) p.k = kilde;
+  S.pulser.push(p);
 }
 
 function pulsVektor(M, S) {
   const P = new Float64Array(M.ids.length);
   const beholdes = [];
+  const kilder = {};
   for (const p of S.pulser) {
     if (p.etter > 0) { p.etter--; beholdes.push(p); continue; }
     P[p.i] += p.v;
+    const liste = (kilder[M.ids[p.i]] ||= []);
+    const k = p.k || 'Tidligere beslutninger';
+    const f = liste.find((x) => x.k === k);
+    if (f) f.v += p.v; else liste.push({ k, v: p.v });
     if (p.igjen === -1) beholdes.push(p);
     else if (--p.igjen > 0) beholdes.push(p);
   }
   S.pulser = beholdes;
+  S.sistePuls = kilder;
   return P;
 }
 
 const klem = (v, a, b) => Math.min(b, Math.max(a, v));
 
-function grafSteg(M, S, P, forklar = false) {
+function grafSteg(M, S, P) {
   const g = M.kal.graf;
   const n = M.ids.length;
   const x = S.x;
@@ -351,18 +430,37 @@ function grafSteg(M, S, P, forklar = false) {
     }
   }
 
-  if (forklar) {
-    for (const v of M.visning) {
-      const j = v.i;
-      const bidrag = M.inn[j].map((e) => ({ id: M.ids[e.fra], b: e.w * (e.lag === 0 ? ny[e.fra] : S.hist[e.lag - 1][e.fra]) }));
-      if (Math.abs(P[j]) > 0.01) bidrag.push({ id: '_beslutninger', b: P[j] });
-      S.forklaring[v.id] = bidrag.filter((b) => Math.abs(b.b) > 0.02).sort((a, b) => Math.abs(b.b) - Math.abs(a.b)).slice(0, 5);
-    }
-  }
-
   S.hist.unshift(x);
   if (S.hist.length > 8) S.hist.pop();
   S.x = ny;
+}
+
+// Konsekvenssporing: hva trekker en variabel opp og ned akkurat nå?
+// Bidragene regnes som i grafSteg, fra tilstanden etter siste kvartal (S.hist[0] er kvartalet før).
+// Spaker, verdensmarkeder, trender og statskassen er endestasjoner: der stopper sporet.
+export function arsaker(M, S, id) {
+  const j = M.idx[id];
+  const v = M.kart.variabler[j];
+  const ut = {
+    id, navn: v.navn, type: v.type, beskrivelse: v.beskrivelse,
+    x: S.x[j], endring: S.x[j] - (S.hist[0]?.[j] ?? S.x[j]),
+    historikk: [...S.hist.map((h) => h[j]).reverse(), S.x[j]],
+    bidrag: [], beslutninger: (S.sistePuls?.[id] || []).filter((b) => Math.abs(b.v) > 0.005),
+  };
+  if (M.spakMap[id]) ut.ende = 'spak';
+  else if (M.kal.eksterne[id]) ut.ende = 'ekstern';
+  else if (M.kal.trend[id] !== undefined) ut.ende = 'trend';
+  else if (id === 'statsgjeld' || id === 'budsjettbalanse') ut.ende = 'penger';
+  if (!M.fast[j]) {
+    const alle = M.inn[j].map((e) => ({
+      id: M.ids[e.fra], navn: M.kart.variabler[e.fra].navn, f: e.f, n: e.n,
+      b: e.w * (e.lag === 0 ? S.x[e.fra] : (S.hist[e.lag] ?? S.hist.at(-1))[e.fra]),
+    }));
+    // Hvor kreftene samlet vil ha tallet. Variabelen flytter seg gradvis dit.
+    ut.mal = alle.reduce((s, b) => s + b.b, 0) + ut.beslutninger.reduce((s, b) => s + b.v, 0);
+    ut.bidrag = alle.filter((b) => Math.abs(b.b) > 0.005).sort((a, b) => Math.abs(b.b) - Math.abs(a.b));
+  }
+  return ut;
 }
 
 // Følg pengene: gjelden og underskuddet i statskassen virker tilbake på samfunnet.
@@ -429,7 +527,7 @@ function pengeSteg(M, S) {
 
   return {
     skatt, avgift, kraft, utbytte: k.utbytte, oljepenger, petro,
-    drift: utg, tiltak, stromtiltak, engangs, renter,
+    drift: utg, tiltak, stromtiltak, engangs, renter, spakNetto, ekstraOlje,
     inntekter, utgifter, balanse, avkastning,
     fond: S.penger.fond, gjeld: S.penger.gjeld,
     uttakProsent: S.spaker.spak_oljepenger,
@@ -457,9 +555,9 @@ function budsjettVedtak(M, S, overskrifter, hendelser) {
   } else {
     for (const id of Object.keys(e)) S.spaker[id] = S.spakerVedtatt[id];
     S.kapital = Math.max(0, S.kapital - 2);
-    puls(M, S, 'mediestorm', 0.8, 2);
-    puls(M, S, 'tillit', -0.2, 4);
-    puls(M, S, 'partiro', 0.4, 4);
+    puls(M, S, 'mediestorm', 0.8, 2, 0, 'Budsjettet falt');
+    puls(M, S, 'tillit', -0.2, 4, 0, 'Budsjettet falt');
+    puls(M, S, 'partiro', 0.4, 4, 0, 'Budsjettet falt');
     overskrifter.unshift('BUDSJETTET FALT: Stortinget nektet å gi regjeringen flertall');
     hendelser.push('Budsjettendringene dine ble stemt ned. Alt står som før, og du mistet 2 poeng politisk kapital.');
   }
@@ -561,12 +659,12 @@ export function leggFrem(M, S) {
       S.spaker[id] = klem(S.spaker[id] + d, s.min, s.max);
       S.spakerVedtatt[id] = klem(S.spakerVedtatt[id] + d, s.min, s.max);
     }
-    puls(M, S, 'tillit', 0.05, 2);
+    puls(M, S, 'tillit', 0.05, 2, 0, 'Reform vedtatt i Stortinget');
     S.nyheter.push(`Stortinget sa ja (${r.ja} mot ${r.nei}): ${tekst}`);
   } else {
-    puls(M, S, 'mediestorm', 0.4, 1);
-    puls(M, S, 'tillit', -0.1, 2);
-    puls(M, S, 'partiro', 0.15, 2);
+    puls(M, S, 'mediestorm', 0.4, 1, 0, 'Nederlag i Stortinget');
+    puls(M, S, 'tillit', -0.1, 2, 0, 'Nederlag i Stortinget');
+    puls(M, S, 'partiro', 0.15, 2, 0, 'Nederlag i Stortinget');
     S.nyheter.push(`Nederlag i Stortinget (${r.ja} mot ${r.nei}): ${tekst} falt`);
   }
   r.tekst = tekst;
@@ -582,6 +680,11 @@ export function migrer(M, S) {
     if (S.spakerVedtatt[s.id] === undefined) S.spakerVedtatt[s.id] = s.standard;
   }
   S.reformForslag ||= {}; S.reformAvtaler ||= []; S.budsjettAvtaler ||= []; S.nyheter ||= []; S.reformer ||= 0;
+  // Den gamle «hvorfor»-listen er erstattet av konsekvenssporingen (arsaker).
+  S.sistePuls ||= {};
+  delete S.forklaring;
+  // Spill startet før trekkloggen fantes, kan ikke spilles av. null betyr «logges ikke».
+  if (S.trekk === undefined) S.trekk = null;
   return S;
 }
 
@@ -596,11 +699,11 @@ function sakSteg(M, S, overskrifter, hendelser) {
     const varm = a.heat >= 3;
     a.heat = Math.min(3, a.heat + (sak.vekst ?? 0.5));
     if (!varm && a.heat >= 3) hendelser.push(`Saken «${sak.tittel}» brenner nå.`);
-    if (a.heat >= 3) for (const e of sak.ignorert || []) puls(M, S, e.var, e.v, 1);
+    if (a.heat >= 3) for (const e of sak.ignorert || []) puls(M, S, e.var, e.v, 1, 0, `«${sak.tittel}» brenner (ignorert)`);
     if (sak.utlop && a.alder >= sak.utlop.kvartaler) {
-      if (sak.utlop.valg) bruk(M, S, finnValg(M, sak.id, sak.utlop.valg), 1, overskrifter);
+      if (sak.utlop.valg) bruk(M, S, finnValg(M, sak.id, sak.utlop.valg), 1, overskrifter, false, `«${sak.tittel}», avgjort av andre`);
       else {
-        for (const e of sak.utlop.effekter || []) puls(M, S, e.var, e.v, e.q, e.etter || 0);
+        for (const e of sak.utlop.effekter || []) puls(M, S, e.var, e.v, e.q, e.etter || 0, `«${sak.tittel}», avgjort av andre`);
         if (sak.utlop.overskrift) overskrifter.push(sak.utlop.overskrift);
       }
       hendelser.push(`Du tok ingen beslutning om «${sak.tittel}». Andre gjorde det for deg.`);

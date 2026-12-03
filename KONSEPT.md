@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **spillbar prototype (v0.1)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
+Status: **spillbar prototype (v0.2)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
 
 ---
 
@@ -84,7 +84,7 @@ Opplevde resultater → Oppslutning → Valgresultat / mandater → Politisk han
 - **Lagre:** oljefond, statsgjeld, infrastruktur, helsekø, humankapital, tillit, byråkrati.
 - **Strømmer:** skatter, avgifter, overføringer, forbruk, investeringer, lønn, import/eksport.
 - **Sektorer:** olje/energi, eksportindustri, hjemmemarked/tjenester, offentlig sektor, landbruk/mat, transport.
-- **Husholdninger:** 5–6 arketyper, f.eks. «Kari, 34, sykepleier i Bodø» og «Ivar, 67, pensjonist på bygda».
+- **Husholdninger:** 6 arketyper i `innhold/husholdninger.json`, f.eks. «Kari, 34, sykepleier i Bodø» og «Ivar, 67, pensjonist i Valdres». Foreløpig en linse på tallene, ikke en del av simuleringen.
 - **Prisnivå:** handlekurv (mat, energi, bolig, transport, tjenester).
 - **Hver kobling har:** *styrke* (fast eller usikkert spenn), *forsinkelse* og *synlighet*.
 - **Faktisk vs. opplevd:** opplevelsen henger etter og forsterkes av synlighet og mediedekning.
@@ -155,6 +155,9 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-02 | Prototype v0.1 bygget: vanilla JavaScript uten byggesteg og uten rammeverk. Spillet kjører i nettleseren og hostes som statiske filer (nginx i Docker). Mobil først. |
 | 2026-12-02 | Effektivitet er et krav: simuleringen bruker ca. 0,1 ms per kvartal, og serveren gjør bare filoverføring. |
 | 2026-12-02 | Første mål: spillbart for utvikleren selv. Prototype i nettleser (TypeScript). Steam-versjonen håndteres senere av egen produksjon. |
+| 2026-12-03 | Konsekvenssporing: trykk på et tall under «Landet» og følg årsakene bakover til en beslutning, en spak, verden utenfor eller statskassen. Hvert utslag husker hvilken beslutning det kom fra. |
+| 2026-12-03 | Seks husholdninger (Kari, Ivar, Amira, Tor, Live og Sondre, Bente) viser hva politikken betyr i kroner per måned og i hverdagen. De er en linse på tallene og påvirker ikke simuleringen. |
+| 2026-12-03 | Multiplayer forberedt: alle handlinger er trekk som kan sjekkes og spilles av på nytt fra frø. Plan og åpne valg i MULTIPLAYER.md. |
 | 2026-12-03 | Regningen kommer: ny statsgjeld koster renter, og underskudd som skyldes politikken (inkludert oljepenger over dagens uttak) gir inflasjon og svekker handlingsregelen, som gir høyere rente. Ettermælet teller statens formue. Robottestene feiler hvis én strategi har best ettermæle i 90 % av spillene. |
 
 ## Åpne spørsmål

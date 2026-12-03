@@ -61,8 +61,6 @@ main { max-width: 720px; margin: 0 auto; padding: 16px var(--kant-h) calc(150px 
 .tall .verdi { font-family: var(--f-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tall .endring { font-size: 12px; font-family: var(--f-mono); }
 .tall svg { width: 100%; height: 26px; display: block; }
-.tall.aapen { grid-column: 1 / -1; }
-.hvorfor { font-size: 13px; border-top: 1px dashed var(--linje); margin-top: 6px; padding-top: 6px; display: flex; flex-direction: column; gap: 2px; }
 .opp { color: var(--opp); } .ned { color: var(--ned); } .noyt { color: var(--dempet); }
 .lenke { background: none; border: 0; color: var(--info); cursor: pointer; padding: 6px 0; text-align: left; font-weight: 500; }
 .penger { background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -201,3 +199,39 @@ dialog::backdrop { background: rgba(10, 15, 25, .55); }
 .forslag { background: var(--flate-2); border-radius: 12px; padding: 12px; margin: 12px 0; }
 .forslag ul { margin: 0 0 8px; padding-left: 18px; }
 .forslag .knapper { display: flex; flex-direction: column; gap: 8px; }
+
+/* Konsekvenssporing */
+.sti { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: var(--dempet); }
+.sti button { background: none; border: 0; padding: 2px 0; color: var(--info); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.sti b { color: var(--blekk); }
+.spor-topp { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: end; background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 10px 12px; }
+.spor-topp > div { display: flex; flex-direction: column; font-size: 12px; font-family: var(--f-mono); }
+.spor-topp .verdi { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.spor-topp svg { width: 100%; height: 30px; display: block; }
+.ende { background: var(--flate-2); border-left: 3px solid var(--info); border-radius: 0 8px 8px 0; padding: 10px 12px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.aarsaker { display: flex; flex-direction: column; gap: 6px; }
+.aarsak { display: grid; grid-template-columns: 18px minmax(0, 1fr) 64px 12px; gap: 10px; align-items: center; text-align: left; background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 9px 10px; }
+button.aarsak { cursor: pointer; }
+button.aarsak:hover { border-color: var(--blekk); }
+.aarsak.beslutning { border-style: dashed; border-color: var(--info); }
+.aarsak .pil { font-size: 13px; text-align: center; }
+.aarsak .atekst { display: flex; flex-direction: column; min-width: 0; }
+.aarsak .atekst b { font-weight: 600; font-size: 14px; }
+.aarsak .atekst small { font-size: 12px; color: var(--dempet); }
+.aarsak .stolpe { height: 6px; background: var(--flate-2); border-radius: 3px; overflow: hidden; }
+.aarsak .stolpe i { display: block; height: 100%; background: var(--blekk); opacity: .55; border-radius: 3px; }
+.aarsak .videre { color: var(--dempet); font-size: 18px; }
+
+/* Husholdningene */
+.husrad { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 46%); gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--kant-h)) 0 calc(-1 * var(--kant)); padding: 0 var(--kant-h) 4px var(--kant); }
+@media (min-width: 700px) { .husrad { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0; padding: 0; } }
+.hus { scroll-snap-align: start; background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 10px 12px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hus:hover { border-color: var(--blekk); }
+.hus-topp { display: flex; align-items: center; gap: 6px; }
+.hus .hsted { font-size: 12px; color: var(--dempet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hus .hsum { font-family: var(--f-mono); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hus .hhumor { font-size: 12px; }
+.stor-ansikt { font-size: 28px; vertical-align: middle; }
+.folkerost { display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid var(--linje); padding-top: 8px; font-family: var(--f-display); font-size: 15px; }
+.folkerost .ansikt { margin-top: 2px; }
+.replikk h2 { font-size: 22px; }

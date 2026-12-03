@@ -1,11 +1,12 @@
 // Viser hva husholdningene merker etter en periode med ulike strategier.
 // Bruk: node verktoy/husholdning-test.mjs [frø]
 import { readFileSync } from 'node:fs';
-import { kompiler, nyttSpill, simuler, velg } from '../web/motor.js';
+import { nyttSpill, simuler, velg } from '../web/motor.js';
+import { lastModell } from './last.mjs';
 import { regnHusholdning, sitat, stemmeTekst } from '../web/husholdninger.js';
 
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
-const M = kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), { saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker], stortinget: les('innhold/stortinget.json') });
+const M = lastModell();
 const H = les('innhold/husholdninger.json');
 const seed = +process.argv[2] || 3;
 

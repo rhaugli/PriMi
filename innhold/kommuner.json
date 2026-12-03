@@ -1,0 +1,114 @@
+{
+  "beskrivelse": "Kommunene. Ekte kommunenavn, oppdiktede ordførere. Tallene er grove: innbyggere i tusen, skatt = skatteinngang mot landssnittet (1 = snitt), eldre = andel eldre mot snittet, distrikt = 0 (by) til 1 (utkant). Næring styrer hvilke sjokk kommunen er sårbar for. Eiendomsskatt i promille ved start. En kommune kan styres av en spiller (ordfører) eller av datamaskinen.",
+  "kommunevalgKvartal": 7,
+  "kommuner": [
+    { "id": "oslo", "navn": "Oslo", "fylke": "Oslo", "innbyggere": 717, "skatt": 1.35, "eldre": 0.75, "distrikt": 0, "naering": "tjenester", "eiendomsskatt": 3,
+      "ordforer": { "navn": "Anne Trikkestad", "parti": "h" },
+      "tekst": "Rik på skatt, fattig på tomter. Køen til sykehjem er kort, køen til bolig er lang.",
+      "prosjekt": { "tekst": "ny T-banetunnel", "mrd": 4 } },
+    { "id": "bergen", "navn": "Bergen", "fylke": "Vestland", "innbyggere": 291, "skatt": 1.0, "eldre": 0.9, "distrikt": 0.1, "naering": "tjenester", "eiendomsskatt": 3,
+      "ordforer": { "navn": "Rolf Regnvik", "parti": "ap" },
+      "tekst": "Bybane, bompenger og en evig diskusjon om hvem som skal betale hva.",
+      "prosjekt": { "tekst": "Bybanen til Åsane", "mrd": 3 } },
+    { "id": "trondheim", "navn": "Trondheim", "fylke": "Trøndelag", "innbyggere": 214, "skatt": 0.95, "eldre": 0.85, "distrikt": 0.1, "naering": "kunnskap", "eiendomsskatt": 4,
+      "ordforer": { "navn": "Gunnhild Gløsvik", "parti": "ap" },
+      "tekst": "Studentby med teknologiambisjoner og en kommunekasse som alltid er litt for liten.",
+      "prosjekt": { "tekst": "nytt universitetsområde", "mrd": 2 } },
+    { "id": "stavanger", "navn": "Stavanger", "fylke": "Rogaland", "innbyggere": 146, "skatt": 1.25, "eldre": 0.85, "distrikt": 0.1, "naering": "olje", "eiendomsskatt": 2,
+      "ordforer": { "navn": "Oddny Oljeberg", "parti": "h" },
+      "tekst": "Lever godt når oljeprisen er høy. Husker godt da den ikke var det.",
+      "prosjekt": { "tekst": "en energiklynge for havvind", "mrd": 1.5 } },
+    { "id": "baerum", "navn": "Bærum", "fylke": "Akershus", "innbyggere": 130, "skatt": 1.6, "eldre": 1.0, "distrikt": 0, "naering": "tjenester", "eiendomsskatt": 0,
+      "ordforer": { "navn": "Carl Christian Villasen", "parti": "h" },
+      "tekst": "Landets rikeste kommune per innbygger. Mener selv at den subsidierer resten av landet.",
+      "prosjekt": { "tekst": "ny E18 i tunnel", "mrd": 2 } },
+    { "id": "lillestrom", "navn": "Lillestrøm", "fylke": "Akershus", "innbyggere": 93, "skatt": 0.95, "eldre": 0.85, "distrikt": 0.1, "naering": "tjenester", "eiendomsskatt": 2,
+      "ordforer": { "navn": "Lise Pendlerud", "parti": "ap" },
+      "tekst": "Vokser raskere enn skolene rekker å bli bygget. Halve kommunen pendler.",
+      "prosjekt": { "tekst": "nye skoler i vekstområdene", "mrd": 1 } },
+    { "id": "kristiansand", "navn": "Kristiansand", "fylke": "Agder", "innbyggere": 117, "skatt": 0.9, "eldre": 0.95, "distrikt": 0.2, "naering": "industri", "eiendomsskatt": 4,
+      "ordforer": { "navn": "Sverre Solgløtt", "parti": "frp" },
+      "tekst": "Industri, sommerturister og en ordfører som har lovet å fjerne eiendomsskatten. Snart.",
+      "prosjekt": { "tekst": "ny containerhavn", "mrd": 1 } },
+    { "id": "tromso", "navn": "Tromsø", "fylke": "Troms", "innbyggere": 79, "skatt": 0.95, "eldre": 0.85, "distrikt": 0.4, "naering": "kunnskap", "eiendomsskatt": 5,
+      "ordforer": { "navn": "Siri Nordlysvik", "parti": "sv" },
+      "tekst": "Nordens Paris, ifølge seg selv. Turistboom om vinteren og boligmangel hele året.",
+      "prosjekt": { "tekst": "nytt sykehusbygg", "mrd": 2 } },
+    { "id": "bodo", "navn": "Bodø", "fylke": "Nordland", "innbyggere": 53, "skatt": 0.9, "eldre": 0.95, "distrikt": 0.5, "naering": "offentlig", "eiendomsskatt": 4,
+      "ordforer": { "navn": "Ivar Gliment", "parti": "ap" },
+      "tekst": "Bygger en helt ny bydel der flyplassen lå. Staten lovet å betale. Mener kommunen.",
+      "prosjekt": { "tekst": "ny lufthavn og bydel", "mrd": 1.5 } },
+    { "id": "hammerfest", "navn": "Hammerfest", "fylke": "Finnmark", "innbyggere": 11, "skatt": 1.1, "eldre": 0.8, "distrikt": 0.9, "naering": "olje", "eiendomsskatt": 7,
+      "ordforer": { "navn": "Roald Gassnes", "parti": "ap" },
+      "tekst": "Melkøya gir eiendomsskatt og arbeidsplasser. Strømmen til elektrifiseringen er en annen sak.",
+      "prosjekt": { "tekst": "ny kai og industriområde", "mrd": 0.5 } },
+    { "id": "nordaurdal", "navn": "Nord-Aurdal", "fylke": "Innlandet", "innbyggere": 6.5, "skatt": 0.8, "eldre": 1.3, "distrikt": 0.9, "naering": "turisme", "eiendomsskatt": 5,
+      "ordforer": { "navn": "Kari Hyttesen", "parti": "sp" },
+      "tekst": "Flere hytter enn innbyggere. Hyttefolket vil ha bredbånd, de fastboende vil ha sykehjemsplass.",
+      "prosjekt": { "tekst": "ny fylkesvei over fjellet", "mrd": 0.4 } },
+    { "id": "inderoy", "navn": "Inderøy", "fylke": "Trøndelag", "innbyggere": 6.9, "skatt": 0.8, "eldre": 1.2, "distrikt": 0.9, "naering": "landbruk", "eiendomsskatt": 3,
+      "ordforer": { "navn": "Ola Matstrand", "parti": "sp" },
+      "tekst": "Matkommune med ost, sider og Den gylne omvei. Lever og dør med jordbruksoppgjøret.",
+      "prosjekt": { "tekst": "en matklynge og et bygdesenter", "mrd": 0.15 } },
+    { "id": "utsira", "navn": "Utsira", "fylke": "Rogaland", "innbyggere": 0.2, "skatt": 0.8, "eldre": 1.4, "distrikt": 1, "naering": "fiske", "eiendomsskatt": 0,
+      "ordforer": { "navn": "Ellen Øyhavn", "parti": "krf" },
+      "tekst": "Landets minste kommune. Alle kjenner ordføreren, og ordføreren kjenner alle.",
+      "prosjekt": { "tekst": "ny ferje", "mrd": 0.2 } }
+  ],
+  "navnebank": {
+    "fornavn": ["Bjørn", "Hilde", "Tore", "Marit", "Geir", "Linn", "Svein", "Ingrid", "Jon Arne", "Tone", "Kjetil", "Randi", "Øyvind", "Solveig"],
+    "etternavn": ["Bompengvik", "Rundkjøring", "Kommunestad", "Budsjettrud", "Skolebakken", "Sykehjemsli", "Rådhusvold", "Gangveien", "Lokalsen", "Fylkesvoll", "Kulturhusberg", "Vedtaksen"]
+  },
+  "saker": [
+    {
+      "id": "kkrise", "tittel": "Krisebrev fra {kommune}", "heat": 2, "vekst": 0.7, "gjentas": 6,
+      "trigger": { "kommune": "okonomi", "under": -0.7 },
+      "tekst": "Ordføreren skriver at {kommune} ikke klarer å betale for skole og eldreomsorg uten hjelp. Rådmannen har lagt frem en kuttliste på 40 sider.",
+      "valg": [
+        { "id": "a", "tekst": "Gi skjønnsmidler", "beskrivelse": "Ekstra penger nå. De andre kommunene merker seg det.", "engangs": "{krise}",
+          "kommune": { "okonomi": 0.8, "misnoye": -0.6 }, "andre": { "misnoye": 0.05 }, "overskrift": "{kommune} får krisehjelp fra staten" },
+        { "id": "b", "tekst": "Send inn statsforvalteren", "beskrivelse": "Kommunen må kutte selv, under oppsyn. Billig for deg, dyrt for innbyggerne.", "standard": true,
+          "kommune": { "okonomi": 0.3, "tjenester": -0.4, "misnoye": 0.5 }, "overskrift": "Statsforvalteren tar styringen i {kommune}" },
+        { "id": "c", "tekst": "Foreslå sammenslåing med naboen", "beskrivelse": "Langsiktig kanskje lurt. Kortsiktig: fakler.", "kapital": 1,
+          "kommune": { "okonomi": 0.2, "misnoye": 1 }, "effekter": [{ "var": "protestparti", "v": 0.15, "q": 2 }], "overskrift": "Fakkeltog i {kommune} mot sammenslåing" }
+      ],
+      "ignorert": [{ "var": "mediestorm", "v": 0.05 }]
+    },
+    {
+      "id": "kprosjekt", "tittel": "{kommune} vil ha {prosjekt}", "heat": 1, "vekst": 0.4, "tilfeldig": true, "vekt": 3, "gjentas": 12,
+      "tekst": "Ordføreren har vært i Oslo med en ferdig mappe. {kommune} vil ha staten med på {prosjekt}, og hele regionen står bak. Sier ordføreren.",
+      "valg": [
+        { "id": "a", "tekst": "Ja, staten betaler", "beskrivelse": "Populært i {kommune}. Resten av landet vil ha det samme.", "engangs": "{mrd}",
+          "kommune": { "okonomi": 0.3, "tjenester": 0.4, "misnoye": -0.8 }, "andre": { "misnoye": 0.08 }, "effekter": [{ "var": "infrastruktur", "v": 0.05, "q": 4, "etter": 2 }], "overskrift": "Staten sier ja til {prosjekt} i {kommune}" },
+        { "id": "b", "tekst": "Halvparten, resten tar kommunen", "beskrivelse": "Et spleiselag. Kommunen må låne.", "engangs": "{halv}",
+          "kommune": { "okonomi": -0.2, "tjenester": 0.2, "misnoye": -0.2 } },
+        { "id": "c", "tekst": "Nei, det får kommunen ta selv", "beskrivelse": "Billig. Ordføreren går rett til lokalavisen.", "standard": true,
+          "kommune": { "misnoye": 0.4 }, "overskrift": "Ordføreren i {kommune} raser: – Staten har glemt oss" }
+      ]
+    },
+    {
+      "id": "keiendom", "tittel": "Opprør mot eiendomsskatten i {kommune}", "heat": 1, "vekst": 0.5, "gjentas": 8,
+      "trigger": { "kommune": "eiendomsskatt", "over": 6.5 },
+      "tekst": "{kommune} har skrudd eiendomsskatten til taket. Huseierne har startet en underskriftskampanje, og den har flere navn enn kommunen har innbyggere.",
+      "valg": [
+        { "id": "a", "tekst": "Kompenser kommunen hvis den kutter", "beskrivelse": "Staten tar regningen for lavere eiendomsskatt.", "engangs": 0.3,
+          "kommune": { "eiendomsskatt": -3, "misnoye": -0.5 }, "andre": { "misnoye": 0.05 }, "effekter": [{ "var": "boutgifter", "v": -0.05, "q": 4 }] },
+        { "id": "b", "tekst": "Lokalt selvstyre, ikke min sak", "beskrivelse": "Det er sant. Det hjelper ikke.", "standard": true,
+          "kommune": { "misnoye": 0.2 }, "effekter": [{ "var": "opplevd_rettferd", "v": -0.05, "q": 2 }] }
+      ]
+    },
+    {
+      "id": "ktvang", "tittel": "{kommune} nekter å slås sammen", "heat": 2, "vekst": 0.6, "gjentas": 8, "filter": { "distrikt": 0.4 },
+      "trigger": { "spak": "spak_kommunereform", "over": 1.5 },
+      "tekst": "Tvangssammenslåingen treffer {kommune}. Kommunestyret har vedtatt enstemmig at de ikke skal noe sted. Bygdefolket har tent faklene, og Sp har sendt pressemelding.",
+      "valg": [
+        { "id": "a", "tekst": "Gjennomfør som planlagt", "beskrivelse": "Effektivt på papiret. Bygda glemmer det aldri.", "standard": true,
+          "kommune": { "misnoye": 1.2, "okonomi": 0.3 }, "effekter": [{ "var": "protestparti", "v": 0.1, "q": 2 }], "overskrift": "Tvangssammenslåing: {kommune} i sorg" },
+        { "id": "b", "tekst": "Gi {kommune} unntak", "beskrivelse": "Freden er reddet. Neste kommune står allerede i kø for unntak.", "kapital": 1,
+          "kommune": { "misnoye": -0.6 }, "andre": { "misnoye": 0.05 } },
+        { "id": "c", "tekst": "Folkeavstemning", "beskrivelse": "Utsetter saken et år. Svaret blir nei.",
+          "kommune": { "misnoye": -0.2 } }
+      ]
+    }
+  ]
+}

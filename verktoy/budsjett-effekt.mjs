@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { kompiler, nyttSpill, simuler, vis } from '../web/motor.js';
+import { nyttSpill, simuler, vis } from '../web/motor.js';
+import { lastModell } from './last.mjs';
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
-const M = kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), { saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker], stortinget: les('innhold/stortinget.json') });
+const M = lastModell();
 const ID = ['oppslutning','kjopekraft','ledighet','inflasjon','styringsrente','helsekoer','fattigdom'];
 function kjør(endring) {
   const S = nyttSpill(M, { seed: 5, utenSaker: true });

@@ -16,6 +16,16 @@ function normal(S) {
   const u = neste(S) || 1e-9, v = neste(S);
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
+// Verdensmarkedene (oljepris, renter ute, fondsavkastning) har sin egen tilfeldighet. Da får du og
+// en statsminister som ikke gjør noe, nøyaktig samme marked, uansett hva som skjer ellers i spillet.
+function verden(S) {
+  const tmp = S.rng;
+  S.rng = S.vrng;
+  const z = normal(S);
+  S.vrng = S.rng;
+  S.rng = tmp;
+  return z;
+}
 
 // ---------- Modell ----------
 
@@ -52,7 +62,26 @@ export function kompiler(kart, kal, innhold) {
   // Gamle saker med «sjanse» trekkes nå sammen med de tilfeldige.
   const spakMap = Object.fromEntries(spaker.map((s) => [s.id, s]));
   const saker = Object.fromEntries(innhold.saker.map((s) => [s.id, s.sjanse && !s.tilfeldig ? { ...s, tilfeldig: true, vekt: s.vekt ?? s.sjanse * 10 } : s]));
-  return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null };
+  // Kommunene. Hver sakmal blir én sak per kommune, med kommunens navn, prosjekt og beløp fylt inn.
+  const kdata = innhold.kommuner || { kommuner: [], saker: [] };
+  const kommuner = kdata.kommuner;
+  const sumVekt = kommuner.reduce((s, k) => s + kommuneVekt(k), 0);
+  for (const mal of kdata.saker || []) {
+    for (const k of kommuner) {
+      if (mal.filter?.distrikt !== undefined && k.distrikt < mal.filter.distrikt) continue;
+      const tall = { mrd: k.prosjekt.mrd, halv: k.prosjekt.mrd / 2, krise: Math.round((0.05 + k.innbyggere / 1000 * 1.5) * 100) / 100 };
+      let t = JSON.stringify(mal).replaceAll('{kommune}', k.navn).replaceAll('{prosjekt}', k.prosjekt.tekst);
+      for (const [n, v] of Object.entries(tall)) t = t.replaceAll(`"{${n}}"`, String(v));
+      const sak = JSON.parse(t);
+      sak.id = `${mal.id}@${k.id}`;
+      sak.kommuneId = k.id; // «kommune: true» betyr noe annet: at saken kan overlates til kommunene.
+      if (sak.tilfeldig) sak.vekt = (mal.vekt ?? 1) * kommuneVekt(k) / sumVekt;
+      delete sak.filter;
+      saker[sak.id] = sak;
+    }
+  }
+  const kommuneMap = Object.fromEntries(kommuner.map((k) => [k.id, k]));
+  return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null, kommuner, kommuneMap, kdata, sumVekt };
 }
 
 // ---------- Visning: indeks -> ekte enheter ----------
@@ -82,11 +111,12 @@ export function erBudsjettKvartal(M, S) {
 
 // ---------- Nytt spill ----------
 
-export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false } = {}) {
+// mennesker: hvem som spilles av mennesker i multiplayer, f.eks. { kommuner: { oslo: true }, partier: { frp: true } }.
+export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false, mennesker = null } = {}) {
   const n = M.ids.length;
   const k = M.kal;
   const S = {
-    versjon: VERSJON, seed, rng: seed >>> 0, parti, kvartal: 0,
+    versjon: VERSJON, seed, rng: seed >>> 0, vrng: (seed ^ 0x9e3779b9) >>> 0, parti, kvartal: 0,
     x: new Array(n).fill(0), hist: [], base: {},
     spaker: Object.fromEntries(M.spaker.map((s) => [s.id, s.standard])),
     spakerVedtatt: null,
@@ -97,6 +127,7 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     logg: [], sistePuls: {}, sisteVis: null, ferdig: false, valg: null, utenSaker,
     reformForslag: {}, reformAvtaler: [], budsjettAvtaler: [], reformer: 0, nyheter: [],
     trekk: [],
+    kommuner: nyeKommuner(M), ks: { aar: -1 }, velgere: {}, utspill: {}, mennesker,
   };
   for (const [id, e] of Object.entries(k.eksterne)) S.x[M.idx[id]] = e.start || 0;
   const pris0 = k.penger.kraft.startPris;
@@ -177,9 +208,16 @@ export function utfor(M, S, tr) {
   return r;
 }
 
-function utforTrekk(M, S, tr) {
+// Hvem som kan gjøre hva. Trekk uten «av» er statsministerens (enspiller).
+const ROLLE = { eiendomsskatt: 'ordforer', kommuneKrav: 'ordforer', utspill: 'opposisjon' };
+
+function utforTrekk(M, S, tr, meldinger = S.nyheter) {
   if (S.ferdig) return { feil: 'Perioden er over.' };
   const parti = (id) => M.ting.partier.some((p) => p.id === id);
+  const rolle = ROLLE[tr?.t] || 'statsminister';
+  if ((tr?.av?.rolle || 'statsminister') !== rolle) return { feil: 'Det kan ikke du bestemme.' };
+  if (rolle === 'ordforer' && (tr.av.kommune !== tr.kommune || !S.kommuner?.[tr.kommune])) return { feil: 'Det er ikke din kommune.' };
+  if (rolle === 'opposisjon' && (tr.av.parti !== tr.parti || !parti(tr.parti) || regjeringsParti(M, S).id === tr.parti)) return { feil: 'Det er ikke ditt parti.' };
   switch (tr?.t) {
     case 'velg': {
       const a = S.aktive.find((x) => x.id === tr.sak);
@@ -219,13 +257,50 @@ function utforTrekk(M, S, tr) {
     case 'forkast': S.reformForslag = {}; S.reformAvtaler = []; return null;
     case 'leggFrem': return leggFrem(M, S);
     case 'simuler': return simuler(M, S);
+    case 'ksTilbud': {
+      if (!erKsKvartal(M, S)) return { feil: 'KS-forhandlingene er om våren.' };
+      if (S.ks.aar === aaret(S)) return { feil: 'Årets forhandlinger er ferdige.' };
+      const mrd = +tr.mrd;
+      if (!Number.isFinite(mrd) || mrd < 0 || mrd > 12 || ![null, undefined, 'eldre', 'skole'].includes(tr.oremerket)) return { feil: 'Ugyldig tilbud.' };
+      if (S.kapital - koSummer(M, S).kapital < 1) return { feil: 'Du trenger 1 politisk kapital.' };
+      S.kapital -= 1;
+      return ksAvtale(M, S, mrd, tr.oremerket ?? null, meldinger);
+    }
+    case 'eiendomsskatt': {
+      const st = S.kommuner[tr.kommune], k = M.kommuneMap[tr.kommune];
+      const p = Math.round(+tr.promille);
+      if (!Number.isFinite(p) || p < 0 || p > 7) return { feil: 'Eiendomsskatten må være mellom 0 og 7 promille.' };
+      if (p === st.eiendomsskatt) return null;
+      const opp = p > st.eiendomsskatt;
+      puls(M, S, 'eiendomsskatt', 0.4 * (p - st.eiendomsskatt) * kommuneVekt(k) / M.sumVekt, 4, 0, `Eiendomsskatten i ${k.navn}`);
+      st.misnoye = klem(st.misnoye + (opp ? 0.15 : -0.1), -2, 3);
+      st.eiendomsskatt = p;
+      st.endret = S.kvartal;
+      meldinger.push(`${k.navn} ${opp ? 'øker' : 'kutter'} eiendomsskatten til ${p} promille`);
+      return null;
+    }
+    case 'kommuneKrav': {
+      const mrd = Math.round(+tr.mrd);
+      if (!Number.isFinite(mrd) || mrd < 0 || mrd > 12) return { feil: 'Kravet må være mellom 0 og 12 mrd.' };
+      S.kommuner[tr.kommune].krav = mrd;
+      return null;
+    }
+    case 'utspill': {
+      const p = M.ting.partier.find((q) => q.id === tr.parti);
+      if (!(tr.tema in p.akser)) return { feil: 'Ukjent tema.' };
+      if (S.utspill[tr.parti]?.kvartal === S.kvartal) return { feil: 'Ett utspill per kvartal.' };
+      // Et utspill på partiets egen hjertesak treffer best.
+      S.utspill[tr.parti] = { kvartal: S.kvartal, bonus: 0.06 * (1 + Math.abs(p.akser[tr.tema])) };
+      puls(M, S, 'mediestorm', 0.05, 1, 0, `Utspill fra ${p.kort}`);
+      return null;
+    }
     default: return { feil: 'Ukjent trekk.' };
   }
 }
 
 // Spill av et helt spill fra frø, parti og trekk. Gir samme tilstand som originalen.
-export function spillAv(M, { seed, parti }, trekk) {
-  const S = nyttSpill(M, { seed, parti });
+export function spillAv(M, { seed, parti, mennesker = null }, trekk) {
+  const S = nyttSpill(M, { seed, parti, mennesker });
   trekk.forEach((tr, i) => {
     const r = utfor(M, S, tr);
     if (r?.feil) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
@@ -267,6 +342,12 @@ export function simuler(M, S) {
   // 4. Pengene.
   const regnskap = pengeSteg(M, S);
 
+  // 4b. Kommunene. Ble KS-forhandlingen hoppet over, fikk kommunene ingenting.
+  if (M.kommuner.length) {
+    if (erKsKvartal(M, S) && S.ks.aar !== aaret(S)) ksAvtale(M, S, 0, null, overskrifter);
+    kommuneSteg(M, S, overskrifter, hendelser);
+  }
+
   // 5. Saker som er ignorert, vokser.
   if (!S.utenSaker) sakSteg(M, S, overskrifter, hendelser);
 
@@ -291,6 +372,7 @@ export function simuler(M, S) {
   };
   S.logg.push(rapport);
   S.sisteVis = tilVis;
+  velgerSteg(M, S);
   S.kvartal++;
 
   if (S.kvartal >= M.kal.kvartalerPerPeriode) {
@@ -308,7 +390,7 @@ function utforHandling(M, S, h, overskrifter, hendelser) {
   const anbefalt = sak.valg.find((v) => v.standard) || sak.valg[0];
 
   if (!h.valg.startsWith('del:')) {
-    bruk(M, S, finnValg(M, h.sak, h.valg), 1, overskrifter, true, `«${sak.tittel}», valg ${h.valg.toUpperCase()}`);
+    bruk(M, S, finnValg(M, h.sak, h.valg), 1, overskrifter, true, `«${sak.tittel}», valg ${h.valg.toUpperCase()}`, sak.kommuneId);
     // En statsminister som tar saker selv, oppleves som handlekraftig, uansett hva som velges.
     puls(M, S, 'mediestorm', -0.15, 1, 0, 'Du tok saker selv');
     puls(M, S, 'tillit', 0.05, 2, 0, 'Du tok saker selv');
@@ -337,13 +419,13 @@ function utforHandling(M, S, h, overskrifter, hendelser) {
       puls(M, S, 'skandaler', 0.8, 1, 0, kilde);
       overskrifter.push(`Statssekretær i hardt vær etter «${sak.tittel.toLowerCase()}»`);
     }
-    bruk(M, S, anbefalt, 0.6, null, false, kilde);
+    bruk(M, S, anbefalt, 0.6, null, false, kilde, sak.kommuneId);
     lukk(S, a);
   } else if (type === 'konsulenter') {
     S.penger.engangs += 0.06;
     puls(M, S, 'mediestorm', 0.2, 1, 0, kilde);
     puls(M, S, 'konsulenter', 0.3, 2, 0, kilde);
-    bruk(M, S, anbefalt, 0.8, null, false, kilde);
+    bruk(M, S, anbefalt, 0.8, null, false, kilde, sak.kommuneId);
     overskrifter.push(`Konsulentene fakturerte 60 millioner for «${sak.tittel.toLowerCase()}»`);
     lukk(S, a);
   } else if (type === 'kommunene') {
@@ -353,8 +435,9 @@ function utforHandling(M, S, h, overskrifter, hendelser) {
   }
 }
 
-function bruk(M, S, o, faktor, overskrifter, betal = false, kilde) {
+function bruk(M, S, o, faktor, overskrifter, betal = false, kilde, kommune) {
   if (!o) return;
+  if (kommune && S.kommuner?.[kommune]) kommuneEffekt(M, S, kommune, o, faktor);
   if (betal) S.kapital -= o.kapital || 0;
   for (const e of o.effekter || []) puls(M, S, e.var, e.v * faktor, e.q, e.etter || 0, kilde);
   for (const [id, d] of Object.entries(o.spak || {})) {
@@ -413,7 +496,7 @@ function grafSteg(M, S, P) {
   for (const s of M.spaker) ny[s.i] = (S.spaker[s.id] - s.standard) / s.indeksPer + P[s.i];
   for (const [id, e] of Object.entries(M.kal.eksterne)) {
     const i = M.idx[id];
-    ny[i] = e.rho * x[i] + e.sigma * normal(S) + P[i];
+    ny[i] = e.rho * x[i] + e.sigma * verden(S) + P[i];
   }
   // Trender: aldring går bare én vei, mens slitasje kan hentes inn igjen med rolige kvartaler.
   for (const [id, t] of Object.entries(M.kal.trend)) {
@@ -517,7 +600,7 @@ function pengeSteg(M, S) {
   const inntekter = skatt + avgift + kraft + k.utbytte;
   const utgifter = utg + tiltak + stromtiltak + engangs + renter;
   const balanse = inntekter + oljepenger - utgifter;
-  const avkastning = k.fondAvkastning.snitt + k.fondAvkastning.sigma * normal(S);
+  const avkastning = k.fondAvkastning.snitt + k.fondAvkastning.sigma * verden(S);
   S.penger.gjeld -= balanse;
   S.penger.fond = S.penger.fond * (1 + avkastning) + petro - oljepenger;
   // Underskuddet som skyldes politikken, ikke konjunkturene: dine spaker, tiltak, renter på
@@ -685,6 +768,8 @@ export function migrer(M, S) {
   delete S.forklaring;
   // Spill startet før trekkloggen fantes, kan ikke spilles av. null betyr «logges ikke».
   if (S.trekk === undefined) S.trekk = null;
+  if (S.vrng === undefined) S.vrng = (S.seed ^ 0x9e3779b9 ^ S.kvartal) >>> 0;
+  S.kommuner ||= nyeKommuner(M); S.ks ||= { aar: -1 }; S.velgere ||= {}; S.utspill ||= {};
   return S;
 }
 
@@ -701,7 +786,7 @@ function sakSteg(M, S, overskrifter, hendelser) {
     if (!varm && a.heat >= 3) hendelser.push(`Saken «${sak.tittel}» brenner nå.`);
     if (a.heat >= 3) for (const e of sak.ignorert || []) puls(M, S, e.var, e.v, 1, 0, `«${sak.tittel}» brenner (ignorert)`);
     if (sak.utlop && a.alder >= sak.utlop.kvartaler) {
-      if (sak.utlop.valg) bruk(M, S, finnValg(M, sak.id, sak.utlop.valg), 1, overskrifter, false, `«${sak.tittel}», avgjort av andre`);
+      if (sak.utlop.valg) bruk(M, S, finnValg(M, sak.id, sak.utlop.valg), 1, overskrifter, false, `«${sak.tittel}», avgjort av andre`, sak.kommuneId);
       else {
         for (const e of sak.utlop.effekter || []) puls(M, S, e.var, e.v, e.q, e.etter || 0, `«${sak.tittel}», avgjort av andre`);
         if (sak.utlop.overskrift) overskrifter.push(sak.utlop.overskrift);
@@ -730,7 +815,7 @@ function nyeSaker(M, S) {
     if (k < (sak.fra ?? 0)) continue;
     if (sak.sesong && !sak.sesong.includes(k % 4)) continue;
     if (sak.trigger) {
-      const v = sak.trigger.spak ? S.spaker[sak.trigger.spak] : vis(M, S, sak.trigger.var);
+      const v = sak.trigger.spak ? S.spaker[sak.trigger.spak] : sak.trigger.kommune ? S.kommuner?.[sak.kommuneId]?.[sak.trigger.kommune] : vis(M, S, sak.trigger.var);
       if ((sak.trigger.over !== undefined && v > sak.trigger.over) || (sak.trigger.under !== undefined && v < sak.trigger.under)) legg(sak);
     } else if (sak.tilfeldig) {
       pott.push(sak);
@@ -779,6 +864,261 @@ function rådgiverNotat(M, S, r, fra, til) {
   return 'Et kvartal uten store katastrofer. Det er sjelden. Nyt det.';
 }
 
+// ---------- Kommunene ----------
+// Hver kommune følger den nasjonale kommuneøkonomien, pluss det som er særegent for den: skattegrunnlag,
+// eldrebølge, sentralisering, næringen den lever av, egen eiendomsskatt og ekstra penger fra staten.
+// Ordføreren styres av datamaskinen, eller av en spiller i multiplayer (S.mennesker.kommuner).
+
+export function kommuneVekt(k) { return Math.sqrt(k.innbyggere); }
+export const aaret = (S) => Math.floor(S.kvartal / 4);
+export function erKsKvartal(M, S) { return M.kommuner.length > 0 && S.kvartal % 4 === (M.kdata.ksKvartal ?? 1); }
+
+function nyeKommuner(M) {
+  return Object.fromEntries(M.kommuner.map((k) => [k.id, {
+    okonomi: 0, tjenester: 0, misnoye: 0, eiendomsskatt: k.eiendomsskatt, tilskudd: 0, robek: false, endret: -9,
+    ordforer: k.ordforer.navn, parti: k.ordforer.parti,
+  }]));
+}
+
+const KOMMUNEFELT = { okonomi: [-3, 3], tjenester: [-3, 3], misnoye: [-2, 3], eiendomsskatt: [0, 7], tilskudd: [-3, 3] };
+function kommuneEffekt(M, S, id, o, faktor) {
+  const endre = (st, e) => { for (const [f, v] of Object.entries(e || {})) if (KOMMUNEFELT[f]) st[f] = klem(st[f] + v * faktor, ...KOMMUNEFELT[f]); };
+  // Ekstra penger til kommunen virker gjennom «tilskudd», som ebber ut over noen kvartaler.
+  const egen = { ...o.kommune };
+  if (egen.okonomi) { egen.tilskudd = (egen.tilskudd || 0) + egen.okonomi; }
+  endre(S.kommuner[id], egen);
+  for (const [kid, st] of Object.entries(S.kommuner)) if (kid !== id) endre(st, o.andre);
+}
+
+export function regjeringsParti(M, S) {
+  return partier(M, S).find((p) => p.regjering);
+}
+
+function kommuneSteg(M, S, overskrifter, hendelser) {
+  const x = (id) => S.x[M.idx[id]];
+  const nasj = x('kommuneokonomi');
+  const reform = S.spaker.spak_kommunereform - M.spakMap.spak_kommunereform.standard;
+  const landbruk = S.spaker.spak_landbruk - M.spakMap.spak_landbruk.standard;
+  let mis = 0;
+  for (const k of M.kommuner) {
+    const st = S.kommuner[k.id];
+    const sjokk = { olje: 0.3 * x('oljepris'), industri: 0.3 * x('konjunktur'), turisme: 0.2 * x('konjunktur'), kunnskap: 0.1 * x('konjunktur'), landbruk: 0.15 * landbruk }[k.naering] || 0;
+    const lokal = 0.4 * (k.skatt - 1) * x('konjunktur') - 0.6 * (k.eldre - 1) * x('aldring') - 0.4 * k.distrikt * x('sentralisering')
+      + sjokk + 0.12 * (st.eiendomsskatt - k.eiendomsskatt) + st.tilskudd;
+    st.tilskudd *= 0.7;
+    st.okonomi = klem(st.okonomi + 0.35 * (nasj + lokal - st.okonomi), -3, 3);
+    st.tjenester = klem(st.tjenester + 0.25 * (st.okonomi - st.tjenester), -3, 3);
+    // Tvangssammenslåing gjør distriktene sinte. Misnøyen ebber ut, men ikke fort.
+    const sinne = reform > 0 ? 0.8 * reform * k.distrikt : 0;
+    st.misnoye = klem(st.misnoye + 0.25 * (-0.5 * st.okonomi - 0.4 * st.tjenester + sinne - st.misnoye), -2, 3);
+    if (!S.mennesker?.kommuner?.[k.id]) for (const tr of ordforerValg(M, S, k)) utforTrekk(M, S, tr, hendelser);
+    if (!st.robek && st.okonomi < -1.2) {
+      st.robek = true;
+      overskrifter.push(`${k.navn} havner på ROBEK-lista`);
+      puls(M, S, 'mediestorm', 0.1, 1, 0, `${k.navn} på ROBEK-lista`);
+    } else if (st.robek && st.okonomi > -0.6) {
+      st.robek = false;
+      hendelser.push(`${k.navn} er ute av ROBEK-lista.`);
+    }
+    mis += st.misnoye * kommuneVekt(k) / M.sumVekt;
+  }
+  if (Math.abs(mis) > 0.05) puls(M, S, 'protestparti', 0.08 * mis, 1, 0, 'Misnøye i kommunene');
+  if (S.kvartal === M.kdata.kommunevalgKvartal) kommunevalg(M, S, overskrifter, hendelser);
+}
+
+// Hva en ordfører uten spiller gjør. Brukes også som autopilot for ordfører-spillere som ikke rekker fristen.
+function ordforerValg(M, S, k) {
+  const st = S.kommuner[k.id];
+  if (S.kvartal - st.endret < 4) return [];
+  const av = { rolle: 'ordforer', kommune: k.id };
+  if (st.okonomi < -0.5 && st.eiendomsskatt < 7) return [{ t: 'eiendomsskatt', kommune: k.id, promille: st.eiendomsskatt + 1, av }];
+  if (st.okonomi > 0.5 && st.eiendomsskatt > 0) return [{ t: 'eiendomsskatt', kommune: k.id, promille: st.eiendomsskatt - 1, av }];
+  return [];
+}
+
+function kommunevalg(M, S, overskrifter, hendelser) {
+  const regj = regjeringsParti(M, S);
+  const stemning = (vis(M, S, 'oppslutning') - 27) / 8;
+  const liste = maling(M, S).filter((p) => !p.regjering);
+  const NB = M.kdata.navnebank;
+  let tapt = 0, vunnet = 0;
+  for (const k of M.kommuner) {
+    const st = S.kommuner[k.id];
+    const mot = st.misnoye - stemning; // over 0: velgerne vil ha skifte
+    let nytt = null;
+    if (st.parti === regj.id) {
+      if (neste(S) < 1 / (1 + Math.exp(-(2 * mot - 1)))) {
+        // Det opposisjonspartiet som passer kommunen best: store partier, og distriktspartier i distriktene.
+        nytt = liste.reduce((a, p) => {
+          const poeng = (q) => q.andel * Math.exp(1.5 * (q.akser.distrikt || 0) * (k.distrikt - 0.4));
+          return !a || poeng(p) > poeng(a) ? p : a;
+        }, null);
+        tapt++;
+      }
+    } else if (neste(S) < 1 / (1 + Math.exp(-(-2 * mot - 2)))) {
+      nytt = regj;
+      vunnet++;
+    }
+    if (nytt) {
+      const h = [...k.id].reduce((s, c) => s + c.charCodeAt(0), S.kvartal);
+      st.parti = nytt.id;
+      st.ordforer = `${NB.fornavn[h % NB.fornavn.length]} ${NB.etternavn[(h * 7) % NB.etternavn.length]}`;
+      st.misnoye *= 0.3;
+      hendelser.push(`Kommunevalget i ${k.navn}: ${st.ordforer} (${nytt.kort}) er ny ordfører.`);
+    }
+  }
+  overskrifter.unshift(tapt > vunnet ? `Kommunevalget: ${regj.kort} mistet ${tapt} ordfører${tapt > 1 ? 'e' : ''}` :
+    vunnet > tapt ? `Kommunevalget: ${regj.kort} vant ${vunnet} ordfører${vunnet > 1 ? 'e' : ''}` : 'Kommunevalget: rolig valgnatt i kommunene');
+  S.kommunevalg = { kvartal: S.kvartal, tapt, vunnet };
+}
+
+// ---------- KS-forhandlingene ----------
+// Hver vår forhandler staten med kommunene om neste års rammer. Hver kommune har et krav. Tilbudet
+// godtas hvis kommunene som står bak mer enn halvparten av vekten (kvadratroten av folketallet), sier ja.
+// Øremerking liker bare de kommunene som trenger akkurat det.
+
+export function ksKrav(M, S) {
+  const regj = regjeringsParti(M, S).id;
+  return M.kommuner.map((k) => {
+    const st = S.kommuner[k.id];
+    const politikk = st.parti === regj ? -1 : 1; // egne ordførere er snillere
+    // Behovet: eldrebølge og distrikt trekker opp, eget skattegrunnlag trekker ned.
+    const behov = 2 * (k.eldre - 1) + k.distrikt - 1.5 * (k.skatt - 1);
+    const krav = st.krav ?? klem(Math.round(3 - 2 * st.okonomi - st.tjenester + politikk + behov), 1, 12);
+    return { id: k.id, navn: k.navn, parti: st.parti, ordforer: st.ordforer, krav, vekt: kommuneVekt(k) };
+  });
+}
+
+export function ksVurder(M, S, mrd, oremerket = null) {
+  const liste = ksKrav(M, S).map((r) => {
+    const k = M.kommuneMap[r.id];
+    const passer = oremerket === 'eldre' ? k.eldre >= 1.1 : oremerket === 'skole' ? k.eldre <= 0.9 : true;
+    const effektiv = mrd + (oremerket ? (passer ? 0.5 : -1) : 0);
+    return { ...r, ja: effektiv >= r.krav - 0.5 };
+  });
+  const tot = liste.reduce((s, r) => s + r.vekt, 0);
+  const andelJa = liste.filter((r) => r.ja).reduce((s, r) => s + r.vekt, 0) / tot;
+  return { kommuner: liste, andelJa, enighet: andelJa > 0.5, mrd, oremerket };
+}
+
+function ksAvtale(M, S, mrd, oremerket, nyheter) {
+  const r = ksVurder(M, S, mrd, oremerket);
+  const s = M.spakMap.spak_rammetilskudd;
+  S.spaker[s.id] = klem(S.spaker[s.id] + mrd, s.min, s.max);
+  S.spakerVedtatt[s.id] = klem(S.spakerVedtatt[s.id] + mrd, s.min, s.max);
+  for (const x of r.kommuner) {
+    const st = S.kommuner[x.id];
+    st.misnoye = klem(st.misnoye + (x.ja ? -0.3 : 0.3) + (r.enighet ? 0 : 0.15), -2, 3);
+    delete st.krav;
+  }
+  const kilde = 'KS-forhandlingene';
+  if (oremerket === 'eldre') puls(M, S, 'eldreomsorg', 0.04 * mrd, 4, 1, kilde);
+  if (oremerket === 'skole') puls(M, S, 'skoleresultater', 0.03 * mrd, 4, 2, kilde);
+  const merke = oremerket ? `, øremerket ${oremerket === 'eldre' ? 'eldreomsorg' : 'skole'}` : '';
+  if (r.enighet) {
+    nyheter.push(`Enighet med KS: ${nbTall(mrd)} mrd. mer til kommunene${merke}`);
+    puls(M, S, 'tillit', 0.05, 2, 0, kilde);
+  } else {
+    nyheter.push(mrd === 0 ? 'Regjeringen ga kommunene null. Ordførerne raser' : `Brudd med KS: ${nbTall(mrd)} mrd. er «en hån», sier ordførerne`);
+    puls(M, S, 'mediestorm', 0.3, 1, 0, kilde);
+    puls(M, S, 'protestparti', 0.08, 2, 0, kilde);
+  }
+  S.ks = { aar: aaret(S), mrd, oremerket, enighet: r.enighet, andelJa: r.andelJa };
+  return r;
+}
+const nbTall = (v) => v.toLocaleString('nb-NO', { maximumFractionDigits: 1 });
+
+// ---------- Velgerne: oppslutning per parti ----------
+// Regjeringens oppslutning kommer fra årsakskartet. Resten fordeles på opposisjonspartiene etter
+// hvor godt de treffer det som har skjedd (aksene deres), protestvelgerne, ordførerne og utspillene.
+
+export function maling(M, S) {
+  const opp = vis(M, S, 'oppslutning');
+  const liste = partier(M, S);
+  const vekt = Object.fromEntries(liste.filter((p) => !p.regjering).map((p) => [p.id, p.seter * Math.exp(S.velgere?.[p.id] || 0)]));
+  const sum = Object.values(vekt).reduce((a, b) => a + b, 0);
+  return liste.map((p) => ({ ...p, andel: p.regjering ? opp : (100 - opp) * vekt[p.id] / sum })).sort((a, b) => b.andel - a.andel);
+}
+
+function ordforerAndel(M, kommuner) {
+  const ut = {};
+  for (const k of M.kommuner) ut[kommuner[k.id].parti] = (ut[kommuner[k.id].parti] || 0) + kommuneVekt(k) / M.sumVekt;
+  return ut;
+}
+
+function velgerSteg(M, S) {
+  const fra = S.logg[0].vis, na = S.sisteVis;
+  const d = (id) => (na[id] - fra[id]) / M.visningMap[id].skala;
+  const x = (id) => S.x[M.idx[id]];
+  const sig = {
+    marked: 0.5 * d('inflasjon') + 0.25 * (S.spaker.spak_inntektsskatt - M.spakMap.spak_inntektsskatt.standard) + 0.3 * d('byrakrati'),
+    klima: 0.6 * d('utslipp'),
+    distrikt: 0.5 * x('sentralisering') + 0.6 * (S.spaker.spak_kommunereform - M.spakMap.spak_kommunereform.standard),
+    orden: 0.5 * d('kriminalitet') - 0.5 * d('trygghet'),
+  };
+  const ordf = M.kommuner.length ? ordforerAndel(M, S.kommuner) : {};
+  const ordf0 = M.kommuner.length ? ordforerAndel(M, nyeKommuner(M)) : {};
+  for (const p of partier(M, S)) {
+    if (p.regjering) continue;
+    let mal = 0;
+    for (const [a, v] of Object.entries(sig)) mal += 0.15 * (p.akser[a] || 0) * v;
+    mal += 0.15 * (p.protest || 0) * x('protestparti');
+    mal += 0.8 * ((ordf[p.id] || 0) - (ordf0[p.id] || 0));
+    mal = klem(mal, -0.6, 0.6); // ingen bølge varer evig
+    S.velgere[p.id] = 0.7 * (S.velgere[p.id] || 0) + 0.3 * mal + (S.utspill?.[p.id]?.bonus || 0);
+    if (S.utspill?.[p.id]) S.utspill[p.id].bonus = 0;
+  }
+}
+
+// Mandater med modifisert Sainte-Laguë (første deler 1,4), som ved stortingsvalg. Ett landsdekkende distrikt.
+export function mandater(M, liste) {
+  const seter = Object.fromEntries(liste.map((p) => [p.id, 0]));
+  for (let i = 0; i < M.ting.seter; i++) {
+    let best = null, bestK = -1;
+    for (const p of liste) {
+      const k = p.andel / (seter[p.id] === 0 ? 1.4 : 2 * seter[p.id] + 1);
+      if (k > bestK) { bestK = k; best = p.id; }
+    }
+    seter[best]++;
+  }
+  return seter;
+}
+
+// ---------- Roller og autopilot (multiplayer) ----------
+// Når fristen går ut, gjør autopiloten trygge, kjedelige valg for den som ikke rakk det:
+// statssekretæren for statsministeren, kommunedirektøren for ordføreren og partisekretæren for opposisjonen.
+// Trekkene er rene data og avhenger bare av tilstanden, så avspilling gir samme resultat.
+
+export function autoTrekk(M, S, av = { rolle: 'statsminister' }) {
+  if (S.ferdig) return [];
+  if (av.rolle === 'ordforer') return ordforerValg(M, S, M.kommuneMap[av.kommune]);
+  if (av.rolle === 'opposisjon') {
+    if (S.utspill?.[av.parti]?.kvartal === S.kvartal) return [];
+    const p = M.ting.partier.find((q) => q.id === av.parti);
+    const tema = Object.entries(p.akser).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0][0];
+    return [{ t: 'utspill', parti: av.parti, tema, av }];
+  }
+  const ut = [];
+  let ledig = M.kal.kalender.plasser - koSummer(M, S).kalender;
+  const brenner = S.aktive.filter((a) => a.parkertTil === undefined && a.heat >= 2 && !S.ko.some((h) => h.sak === a.id)).sort((p, q) => q.heat - p.heat);
+  for (const a of brenner) {
+    const sak = M.saker[a.id];
+    const std = sak.valg.find((v) => v.standard) || sak.valg[0];
+    if (ledig > 0 && !std.kapital) { ut.push({ t: 'velg', sak: a.id, valg: std.id }); ledig--; }
+    else ut.push({ t: 'velg', sak: a.id, valg: 'del:ekspertgruppe' });
+  }
+  if (erKsKvartal(M, S) && S.ks.aar !== aaret(S)) {
+    const krav = ksKrav(M, S).map((r) => r.krav).sort((a, b) => a - b);
+    ut.push({ t: 'ksTilbud', mrd: krav[Math.floor(krav.length / 2)], oremerket: null });
+  }
+  return ut;
+}
+
+// Kjør autopiloten for en rolle. Trekk som ikke går (for eksempel for lite kapital), hoppes over.
+export function autopilot(M, S, av) {
+  return autoTrekk(M, S, av).filter((tr) => !utfor(M, S, tr)?.feil);
+}
+
 // ---------- Måling av suksess ----------
 
 export function velferd(M, S) {
@@ -794,6 +1134,7 @@ function fremskriv(M, S, kvartaler) {
   T.utenSaker = true; T.ferdig = false; T.ko = [];
   // Samme markedsflaks for deg og den passive statsministeren, så bare politikken skiller.
   T.rng = (S.seed ^ 0x5eed) >>> 0;
+  T.vrng = (S.seed ^ 0x5eed5eed) >>> 0;
   let sum = 0;
   for (let i = 0; i < kvartaler; i++) {
     T.kvartal++;
@@ -811,6 +1152,16 @@ export function passivStatsminister(M, seed) {
   const S = nyttSpill(M, { seed, parti: 'Ingen' });
   while (!S.ferdig) simuler(M, S);
   return S;
+}
+
+// Stortingsvalget: andeler, mandater og hvem som danner regjering. Gjenvalg avgjøres av terskelen
+// for regjeringspartiet (valgTerskel). Taper du, danner det største opposisjonspartiet regjering.
+export function stortingsvalg(M, S, gjenvalgt) {
+  const liste = maling(M, S);
+  const seter = mandater(M, liste);
+  const partier = liste.map((p) => ({ id: p.id, navn: p.navn, kort: p.kort, farge: p.farge, andel: p.andel, mandater: seter[p.id], regjering: !!p.regjering }));
+  const ny = gjenvalgt ? partier.find((p) => p.regjering) : partier.filter((p) => !p.regjering)[0];
+  return { partier, nyRegjering: ny.id };
 }
 
 export function valgresultat(M, S) {
@@ -832,5 +1183,6 @@ export function valgresultat(M, S) {
     fond: { deg: deg.fond, ingen: ingen.fond, na: S.penger.fond },
     gjeld: { deg: deg.gjeld, ingen: ingen.gjeld },
     passivOppslutning: vis(M, passiv, 'oppslutning'),
+    ...stortingsvalg(M, S, opp >= M.kal.valgTerskel),
   };
 }

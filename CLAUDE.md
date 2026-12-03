@@ -11,7 +11,7 @@ Politisk og samfunnsøkonomisk strategispill i nettleseren. Konseptet står i KO
 node verktoy/test-motor.mjs
 ```
 
-Andre verktøy i `verktoy/`: `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`. Lokal server: `node verktoy/server.mjs` (port 8080).
+Andre verktøy i `verktoy/`: `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`, `husholdning-test.mjs`, `kommune-test.mjs`. Plan for multiplayer: MULTIPLAYER.md. Lokal server: `node verktoy/server.mjs` (port 8080).
 
 ## Publisering
 

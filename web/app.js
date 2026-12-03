@@ -22,11 +22,11 @@ const navn = (id) => M.kart.variabler[M.idx[id]]?.navn ?? id;
 
 async function start() {
   try {
-    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger] = await Promise.all(
-      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json'].map((u) =>
+    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner] = await Promise.all(
+      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json'].map((u) =>
         fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
-    M = motor.kompiler(kart, kal, { saker: [...faste.saker, ...tilfeldige.saker], stortinget });
+    M = motor.kompiler(kart, kal, { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner });
     R = regjering;
     H = husholdninger;
   } catch (e) {
@@ -44,6 +44,7 @@ async function start() {
   if (location.hash === '#demo-avis') visAvis(motor.simuler(M, S)), tegn();
   if (location.hash === '#demo-landet') { fane = 'landet'; motor.simuler(M, S); tegn(); }
   if (location.hash === '#demo-storting') { fane = 'storting'; S.reformForslag = { spak_co2: 3 }; tegn(); }
+  if (location.hash === '#demo-kommuner') { fane = 'kommuner'; motor.simuler(M, S); tegn(); }
   if (location.hash === '#demo-budsjett') { fane = 'budsjett'; motor.simuler(M, S); S.spaker.spak_inntektsskatt = -2; S.spaker.spak_helse = 5; tegn(); }
 }
 
@@ -70,7 +71,7 @@ function hent() {
 
 function tegn() {
   tegnTopp();
-  ({ innboks: tegnInnboks, landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, logg: tegnArkiv })[fane]();
+  ({ innboks: tegnInnboks, landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
   document.querySelectorAll('.faner button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.fane === fane));
   document.querySelectorAll('.faner button[aria-current]').forEach((b) => b.setAttribute('aria-current', 'page'));
 }
@@ -97,9 +98,15 @@ function tegnTopp() {
     : 'Ingen beslutninger ennå. Alt du ikke rører, blir ignorert.';
   const synlige = S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id)).length;
   $('#merke').textContent = synlige || '';
+  $('#merke-ks').textContent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S) ? 'KS' : '';
 }
 
 function avsender(sakId) {
+  const kid = M.saker[sakId].kommuneId;
+  if (kid) {
+    const st = S.kommuner[kid];
+    return { navn: st.ordforer, tittel: `Ordfører i ${M.kommuneMap[kid].navn} (${partiKort(st.parti)})`, farge: partiFarge(st.parti) };
+  }
   const id = M.saker[sakId].avsender || R.avsendere[sakId] || 'statssekretar';
   return R.statsrader.find((s) => s.id === id) || R.statsrader.at(-1);
 }
@@ -324,7 +331,12 @@ function tegnStorting() {
       <button class="sekundaer" type="button" id="forkast">Forkast forslaget</button></div>
     </div>`;
   }
+  const maling = motor.maling(M, S);
+  const malingHtml = `<p class="seksjon-tittel">Meningsmåling nå · hvis det var valg i dag</p>
+    <div class="maling-bar" aria-hidden="true">${maling.map((p) => `<span style="width:${p.andel}%;background:${p.farge}"></span>`).join('')}</div>
+    <div class="maling-liste">${maling.map((p) => `<span><i style="background:${p.farge}"></i>${esc(p.kort)} <b>${nb(p.andel, 1)}</b>${p.regjering ? ' <small class="noyt">deg</small>' : ''}</span>`).join('')}</div>`;
   $('#innhold').innerHTML = `
+    ${malingHtml}
     <div class="banner">Du leder en mindretallsregjering. Lag et forslag med én eller flere reformer, se hvordan partiene vil stemme, og kjøp støtte med avtaler. Avstemningen skjer med en gang.</div>
     ${panel}
     <p class="seksjon-tittel">Reformer</p>
@@ -391,6 +403,84 @@ function visSak(id) {
         <span class="tekst">${esc(d.navn)}</span><span class="besk">${esc(d.kort)}${d.kapital ? ` · ${d.kapital} kapital` : ''}</span></button>`;
     }).join('')}</div>
     <button class="sekundaer" type="button" data-angre="${id}">${valgt ? 'Angre valget' : 'Ignorer saken'}</button>`);
+}
+
+// ---------- Kommunene ----------
+
+const partiet = (id) => M.ting.partier.find((p) => p.id === id);
+const partiKort = (id) => partiet(id)?.kort ?? id;
+const partiFarge = (id) => partiet(id)?.farge ?? '#5A6479';
+const okonomiTekst = (v) => (v > 0.5 ? 'Solid' : v > 0 ? 'Grei' : v > -0.6 ? 'Stram' : 'Krise');
+const okonomiKlasse = (v) => (v > 0 ? 'opp' : v > -0.6 ? 'noyt' : 'ned');
+const misnoyeTekst = (v) => (v < -0.3 ? '😊 Fornøyd med staten' : v < 0.2 ? '😐 Nøytral' : v < 0.8 ? '😠 Misfornøyd' : '🔥 I opprør');
+let ksUtkast = { mrd: 3, oremerket: '' };
+
+function ksPanel() {
+  const r = motor.ksVurder(M, S, ksUtkast.mrd, ksUtkast.oremerket || null);
+  const regj = motor.regjeringsParti(M, S).id;
+  const pst = Math.round(r.andelJa * 100);
+  const valg = (v, t) => `<option value="${v}"${ksUtkast.oremerket === v ? ' selected' : ''}>${t}</option>`;
+  return `<div class="forslag">
+    <p class="seksjon-tittel">KS-forhandlingene · rammene for neste år</p>
+    <p class="hjelp">Ordførerne har stilt kravene sine. Får tilbudet ja fra kommuner med mer enn halvparten av vekten, blir det enighet. Ellers blir det brudd, men pengene du tilbyr, går ut uansett. Øremerking liker bare de som trenger akkurat det.</p>
+    <div class="trinn"><button type="button" data-ks="-1" ${ksUtkast.mrd <= 0 ? 'disabled' : ''} aria-label="Mindre">‹</button>
+      <span><b>${nb(ksUtkast.mrd)} mrd. kr</b> mer i året</span>
+      <button type="button" data-ks="1" ${ksUtkast.mrd >= 12 ? 'disabled' : ''} aria-label="Mer">›</button></div>
+    <div class="skjema"><label for="oremerk">Øremerking</label><select id="oremerk">${valg('', 'Frie midler (det kommunene vil ha)')}${valg('eldre', 'Øremerket eldreomsorg')}${valg('skole', 'Øremerket skole')}</select></div>
+    <div class="ting">
+      <div class="salbar" aria-hidden="true"><span class="ja" style="width:${pst}%"></span><span class="nei" style="width:${100 - pst}%"></span><i></i></div>
+      <p class="resultat">${pst} % av vekten sier ja → ${r.enighet ? '<b class="opp">Enighet</b>' : '<b class="ned">Brudd</b>'}</p>
+      ${r.kommuner.map((k) => `<div class="krad"><span class="prikk" style="background:${partiFarge(k.parti)}"></span>
+        <span>${esc(k.navn)} <small class="noyt">${esc(partiKort(k.parti))}${k.parti === regj ? ', ditt parti' : ''}</small></span>
+        <span class="noyt">krever ${nb(k.krav)}</span><span class="stemme ${k.ja ? 'ja' : 'nei'}">${k.ja ? 'Ja' : 'Nei'}</span></div>`).join('')}
+    </div>
+    <button class="hoved" type="button" id="ks-legg">Legg frem tilbudet · 1 kapital</button>
+  </div>`;
+}
+
+function tegnKommuner() {
+  const aapent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S);
+  const vaar = M.kal.kvartalNavn[M.kdata.ksKvartal ?? 1].toLowerCase();
+  const status = S.ks.aar >= 0
+    ? `Siste KS-forhandling: ${S.ks.enighet ? 'enighet' : 'brudd'} om ${nb(S.ks.mrd)} mrd. kr${S.ks.oremerket ? `, øremerket ${S.ks.oremerket === 'eldre' ? 'eldreomsorg' : 'skole'}` : ''}. `
+    : '';
+  const kort = (k) => {
+    const st = S.kommuner[k.id];
+    return `<button class="kommune" type="button" data-kommune="${k.id}">
+      <span class="k-topp"><b>${esc(k.navn)}</b><span class="noyt">${nb(k.innbyggere * 1000)} innb.</span></span>
+      <span class="k-ordf">${ansikt({ navn: st.ordforer, farge: partiFarge(st.parti) })}${esc(st.ordforer)} <small class="noyt">${esc(partiKort(st.parti))}</small></span>
+      <span class="k-tall">Økonomi <b class="${okonomiKlasse(st.okonomi)}">${okonomiTekst(st.okonomi)}</b> · eiendomsskatt <b>${st.eiendomsskatt} ‰</b>${st.robek ? ' <span class="brikke kost">ROBEK</span>' : ''}</span>
+      <span class="k-humor">${misnoyeTekst(st.misnoye)}</span>
+    </button>`;
+  };
+  $('#innhold').innerHTML = `
+    ${aapent ? ksPanel() : `<div class="banner">${status}Neste KS-forhandling er om ${esc(vaar)}en. Kommunevalg ${esc(motor.kvartalEtikett(M, M.kdata.kommunevalgKvartal).toLowerCase())}.</div>`}
+    <p class="seksjon-tittel">${M.kommuner.length} kommuner · trykk for detaljer</p>
+    <div class="kommuneliste">${M.kommuner.map(kort).join('')}</div>`;
+}
+
+function visKommune(id) {
+  const k = M.kommuneMap[id], st = S.kommuner[id];
+  const krav = motor.ksKrav(M, S).find((x) => x.id === id);
+  const saker = S.aktive.filter((a) => M.saker[a.id].kommuneId === id && a.parkertTil === undefined);
+  const rad = (t, v) => `<tr><td>${t}</td><td>${v}</td></tr>`;
+  aapneArk(`
+    <div class="ark-topp"><div class="replikk">${ansikt({ navn: st.ordforer, farge: partiFarge(st.parti) }, true)}<div><h2>${esc(k.navn)}</h2>
+      <span>Ordfører ${esc(st.ordforer)} (${esc(partiKort(st.parti))}) · ${esc(k.fylke)}</span></div></div>
+      <button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    <p>${esc(k.tekst)}</p>
+    <table class="regnskap">
+      ${rad('Innbyggere', nb(k.innbyggere * 1000))}
+      ${rad('Kommuneøkonomi', `<b class="${okonomiKlasse(st.okonomi)}">${okonomiTekst(st.okonomi)}</b>${st.robek ? ' · på ROBEK-lista' : ''}`)}
+      ${rad('Skole og omsorg', okonomiTekst(st.tjenester))}
+      ${rad('Eiendomsskatt', `${st.eiendomsskatt} promille`)}
+      ${rad('Holdning til regjeringen', misnoyeTekst(st.misnoye))}
+      ${rad('Krav i KS-forhandlingene', `${nb(krav.krav)} mrd. kr`)}
+    </table>
+    <p class="notat">Ordføreren drømmer om ${esc(k.prosjekt.tekst)} til ${k.prosjekt.mrd < 1 ? `${nb(k.prosjekt.mrd * 1000)} mill.` : `${nb(k.prosjekt.mrd, 1)} mrd.`} kr. Og om at du skal betale.</p>
+    ${saker.length ? `<p class="seksjon-tittel">Saker fra ${esc(k.navn)} i innboksen din</p>
+      <div class="valgliste">${saker.map((a) => `<button class="valg" type="button" data-apne-sak="${a.id}"><span class="bokstav">${HEAT[Math.floor(a.heat)]}</span><span class="tekst">${esc(M.saker[a.id].tittel)}</span></button>`).join('')}</div>` : ''}
+    <p class="noyt" style="font-size:13px">Ordføreren styres av datamaskinen. I multiplayer kan en spiller ta over kommunen.</p>`);
 }
 
 // ---------- Husholdningene ----------
@@ -568,6 +658,11 @@ function visValg() {
     <div class="stor-tall ${v.gjenvalgt ? 'opp' : 'ned'}">${nb(v.oppslutning, 1)} %</div>
     <p>${v.gjenvalgt ? `Du er gjenvalgt! Du trengte ${M.kal.valgTerskel} %.` : `Du trengte ${M.kal.valgTerskel} %. Du er ute.`}
       En statsminister som ikke rørte en eneste sak, ville fått ${nb(v.passivOppslutning, 1)} %.</p>
+    <p class="seksjon-tittel">Stortingsvalget · 169 mandater, 85 gir flertall</p>
+    <div class="valgliste-partier">${v.partier.map((p) => `<div class="vparti"><span class="prikk" style="background:${p.farge}"></span>
+      <span>${esc(p.navn)}${p.regjering ? ' <small class="noyt">ditt parti</small>' : ''}</span><b>${nb(p.andel, 1)} %</b><b>${p.mandater}</b>
+      <span class="vbar"><i style="width:${Math.min(100, p.andel * 2)}%;background:${p.farge}"></i></span></div>`).join('')}</div>
+    <p>${v.gjenvalgt ? 'Du fortsetter som statsminister.' : `${esc(v.partier.find((p) => p.id === v.nyRegjering).navn)} danner ny regjering. Du går over i opposisjon.`}</p>
     <p class="seksjon-tittel">Historiebøkenes dom (landet 20 år frem)</p>
     <div class="stor-tall ${god ? 'opp' : v.ettermale < -5 ? 'ned' : 'noyt'}">${v.ettermale > 0 ? '+' : ''}${v.ettermale}</div>
     <div class="sammenlign">
@@ -596,11 +691,12 @@ function visStart(kanAvbryte = false) {
       <li>Ignorerte saker vokser. 🕯️ ulmer, ⚠️ haster, 🔥 brenner.</li>
       <li>Du leder en <b>mindretallsregjering</b>. Budsjett og reformer må gjennom Stortinget, og du må forhandle med de andre partiene.</li>
       <li>Statsbudsjettet kan endres om våren og høsten. Reformer kan legges frem når som helst.</li>
+      <li><b>${M.kommuner.length} kommuner</b> med egne ordførere vil ha penger. Hver vår forhandler du med KS, og midt i perioden er det kommunevalg.</li>
       <li>Til slutt dømmer historiebøkene deg: ble landet faktisk bedre?</li>
     </ul>
     <div class="skjema"><label for="parti-valg">Ditt parti</label>
       <select id="parti-valg">${PARTIER.map((p) => `<option>${esc(p)}</option>`).join('')}</select></div>
-    <p class="noyt" style="font-size:13px">Versjon 0.2. Partiet er foreløpig bare et navn. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.3. Partiet er foreløpig bare et navn. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>`);
 }
 
@@ -636,6 +732,16 @@ function bindHendelser() {
   $('#innhold').addEventListener('click', (e) => {
     const sak = e.target.closest('button[data-sak]');
     if (sak) return visSak(sak.dataset.sak);
+    const kom = e.target.closest('[data-kommune]');
+    if (kom) return visKommune(kom.dataset.kommune);
+    const ks = e.target.closest('[data-ks]');
+    if (ks) { ksUtkast.mrd = Math.min(12, Math.max(0, ksUtkast.mrd + +ks.dataset.ks)); return tegnKommuner(); }
+    if (e.target.closest('#ks-legg')) {
+      const r = trekk({ t: 'ksTilbud', mrd: ksUtkast.mrd, oremerket: ksUtkast.oremerket || null });
+      if (r?.feil) return;
+      toast(r.enighet ? `Enighet med KS: ${Math.round(r.andelJa * 100)} % sa ja.` : `Brudd med KS. Bare ${Math.round(r.andelJa * 100)} % sa ja.`);
+      return tegn();
+    }
     const hus = e.target.closest('[data-hus]');
     if (hus) return visHusholdning(hus.dataset.hus);
     const tall = e.target.closest('[data-spor]');
@@ -667,6 +773,7 @@ function bindHendelser() {
     o.classList.add('endret');
   });
   $('#innhold').addEventListener('change', (e) => {
+    if (e.target.id === 'oremerk') { ksUtkast.oremerket = e.target.value; return tegnKommuner(); }
     const id = e.target.dataset.spak;
     if (!id) return;
     trekk({ t: 'spak', id, verdi: +e.target.value });
@@ -695,6 +802,8 @@ function bindHendelser() {
     }
     const til = t.closest('[data-spor-til]');
     if (til) { spor = spor.slice(0, +til.dataset.sporTil + 1); return visSpor(); }
+    const apne = t.closest('[data-apne-sak]');
+    if (apne) return visSak(apne.dataset.apneSak);
     const gaa = t.closest('[data-gaa]');
     if (gaa) { fane = gaa.dataset.gaa; lukkArk(); tegn(); window.scrollTo(0, 0); return; }
     const velg = t.closest('[data-velg]');

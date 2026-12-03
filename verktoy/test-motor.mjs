@@ -2,10 +2,12 @@
 // Robotene spiller gjennom de samme trekkene som spilleren (utfor), slik AI-partier skal i multiplayer.
 // Bruk: node verktoy/test-motor.mjs [antall spill]
 import { readFileSync } from 'node:fs';
-import { kompiler, nyttSpill, utfor, spillAv, vis, valgresultat, DELEGERING } from '../web/motor.js';
+import { nyttSpill, utfor, spillAv, autopilot, vis, valgresultat, DELEGERING } from '../web/motor.js';
+import { nyRunde, videre, lovligNa } from '../web/runde.js';
+import { lastModell } from './last.mjs';
 
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
-const M = kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), { saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker], stortinget: les('innhold/stortinget.json') });
+const M = lastModell();
 const N = +process.argv[2] || 200;
 const VIS = ['oppslutning', 'kjopekraft', 'ledighet', 'inflasjon', 'styringsrente', 'strompris', 'helsekoer', 'tillit', 'boligpriser'];
 
@@ -71,6 +73,32 @@ const avvist = [{ t: 'velg', sak: 'finnes_ikke', valg: 'a' }, { t: 'spak', id: '
   .filter((tr) => utfor(M, juks, tr)?.feil).length;
 console.log(`Avspilling: 3 av 3 spill like. Ugyldige trekk avvist: ${avvist} av 4.`);
 if (avvist !== 4 || juks.trekk.length) process.exitCode = 1;
+
+// Multiplayer uten server: statsminister, opposisjon (FrP) og ordføreren i Oslo spiller med rundeklokke.
+// Noen trekk gjøres i tide, resten tar autopiloten når fristen går ut. Spillet skal kunne spilles av likt.
+{
+  const mennesker = { partier: { frp: true }, kommuner: { oslo: true } };
+  const S = nyttSpill(M, { seed: 5, parti: 'Arbeiderpartiet', mennesker });
+  const roller = { pm: { rolle: 'statsminister' }, frp: { rolle: 'opposisjon', parti: 'frp' }, oslo: { rolle: 'ordforer', kommune: 'oslo' } };
+  let runde = nyRunde('lyn', 0), tid = 0, feilRolle = 0;
+  while (!S.ferdig) {
+    // Ordføreren i Oslo er rask og krever mye. FrP rekker aldri fristen. Statsministeren rekker den annenhver måned.
+    if (lovligNa({ t: 'kommuneKrav' }, runde.maned)) { utfor(M, S, { t: 'kommuneKrav', kommune: 'oslo', mrd: 6, av: roller.oslo }); runde.klar.oslo = true; }
+    if ((runde.kvartal + runde.maned) % 2 === 0) { autopilot(M, S, roller.pm); runde.klar.pm = true; }
+    if (utfor(M, S, { t: 'eiendomsskatt', kommune: 'bergen', promille: 7, av: roller.oslo })?.feil) feilRolle++;
+    if (utfor(M, S, { t: 'utspill', parti: 'ap', tema: 'marked', av: roller.frp })?.feil) feilRolle++;
+    tid += 60 * 1000;
+    const v = videre(runde, Object.keys(roller), tid);
+    for (const id of v.autopilot) autopilot(M, S, roller[id]);
+    if (v.simuler) utfor(M, S, { t: 'simuler' });
+    runde = v.runde;
+  }
+  const kopi = spillAv(M, { seed: 5, parti: 'Arbeiderpartiet', mennesker }, S.trekk);
+  const lik = JSON.stringify(kopi) === JSON.stringify(S);
+  const v = valgresultat(M, S);
+  console.log(`Multiplayer-prøve: ${S.trekk.length} trekk på ${runde.kvartal} kvartaler, avspilling ${lik ? 'lik' : 'ULIK'}, trekk for andres rolle avvist: ${feilRolle}. Regjering etter valget: ${v.nyRegjering}.`);
+  if (!lik || feilRolle !== 2 * 48) { console.log('FEIL i multiplayer-prøven.'); process.exitCode = 1; }
+}
 
 // Mange spill: spenn og stabilitet.
 const t0 = performance.now();

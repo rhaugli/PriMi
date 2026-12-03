@@ -1,8 +1,9 @@
 // Hvor full er innboksen gjennom en periode for en spiller som tar 5 saker per kvartal?
 import { readFileSync } from 'node:fs';
-import { kompiler, nyttSpill, simuler, velg } from '../web/motor.js';
+import { nyttSpill, simuler, velg } from '../web/motor.js';
+import { lastModell } from './last.mjs';
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
-const M = kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), { saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker], stortinget: les('innhold/stortinget.json') });
+const M = lastModell();
 const rader = Array.from({ length: 16 }, () => []);
 for (let seed = 1; seed <= 50; seed++) {
   const S = nyttSpill(M, { seed });

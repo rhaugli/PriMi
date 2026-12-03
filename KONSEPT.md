@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **spillbar prototype (v0.2)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
+Status: **spillbar prototype (v0.3)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
 
 ---
 
@@ -155,6 +155,8 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-02 | Prototype v0.1 bygget: vanilla JavaScript uten byggesteg og uten rammeverk. Spillet kjører i nettleseren og hostes som statiske filer (nginx i Docker). Mobil først. |
 | 2026-12-02 | Effektivitet er et krav: simuleringen bruker ca. 0,1 ms per kvartal, og serveren gjør bare filoverføring. |
 | 2026-12-02 | Første mål: spillbart for utvikleren selv. Prototype i nettleser (TypeScript). Steam-versjonen håndteres senere av egen produksjon. |
+| 2026-12-03 | Multiplayer: asynkront med frist (én måned per døgn som standard, kan settes til time, ti minutter eller lyn). Den som ikke trekker i tide, får autopilot. Opposisjonen kan vinne. Kommunene blir en egen dimensjon med ordførere som kan være spillere, KS-forhandlinger hver vår og kommunevalg midt i perioden. Detaljer i MULTIPLAYER.md. |
+| 2026-12-03 | Verdensmarkedene har egen tilfeldighet, så du og «sofa-statsministeren» får nøyaktig samme marked. Ettermælet måler bare politikken. |
 | 2026-12-03 | Konsekvenssporing: trykk på et tall under «Landet» og følg årsakene bakover til en beslutning, en spak, verden utenfor eller statskassen. Hvert utslag husker hvilken beslutning det kom fra. |
 | 2026-12-03 | Seks husholdninger (Kari, Ivar, Amira, Tor, Live og Sondre, Bente) viser hva politikken betyr i kroner per måned og i hverdagen. De er en linse på tallene og påvirker ikke simuleringen. |
 | 2026-12-03 | Multiplayer forberedt: alle handlinger er trekk som kan sjekkes og spilles av på nytt fra frø. Plan og åpne valg i MULTIPLAYER.md. |

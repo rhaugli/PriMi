@@ -151,3 +151,7 @@ if (dominerer) {
   console.log(`FEIL: «${dominerer[0]}» har best ettermæle i ${dominerer[1]} av ${n} spill. Én strategi vinner nesten alltid.`);
   process.exitCode = 1;
 }
+
+// Opposisjonen spiller selv: krav, stemmer, mistillit og regjeringsskifte.
+console.log('\nOpposisjonen:');
+await import('./opposisjon-test.mjs');

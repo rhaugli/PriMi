@@ -1,6 +1,8 @@
 // PriMi – brukergrensesnitt. All spillogikk ligger i motor.js.
 import * as motor from './motor.js';
 import { regnHusholdning, sitat, stemmeTekst, ansiktFor } from './husholdninger.js';
+import { lovligNa } from './runde.js';
+import * as fler from './flerspiller.js';
 
 const LAGRING = 'primi-lagring-v1';
 const PARTIER = ['Arbeiderpartiet', 'Høyre', 'Fremskrittspartiet', 'Senterpartiet', 'SV', 'Rødt', 'Venstre', 'KrF', 'MDG'];
@@ -11,6 +13,18 @@ let fane = 'innboks';
 let visMer = false;
 let spor = [];
 let demo = false;
+let data = null;
+const modeller = {};
+// Flerspiller: { kode, token, st (siste svar fra serveren), oppsett, trekk (bekreftet av serveren), lokale (sendt, ikke bekreftet) }.
+let mp = null;
+
+// Modellen avhenger av om alle landets kommuner er med. Den kompileres første gang den trengs.
+function modellFor(alle) {
+  const k = alle ? 'alle' : 'standard';
+  return (modeller[k] ||= motor.kompiler(data.kart, data.kal, { ...data.innhold, alleKommuner: !!alle }));
+}
+const rolle = () => mp?.st?.meg?.rolle || { rolle: 'statsminister' };
+const erPM = () => rolle().rolle === 'statsminister';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,11 +36,12 @@ const navn = (id) => M.kart.variabler[M.idx[id]]?.navn ?? id;
 
 async function start() {
   try {
-    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner] = await Promise.all(
-      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json'].map((u) =>
+    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle] = await Promise.all(
+      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json'].map((u) =>
         fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
-    M = motor.kompiler(kart, kal, { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner });
+    data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle } };
+    M = modellFor(false);
     R = regjering;
     H = husholdninger;
   } catch (e) {
@@ -36,6 +51,9 @@ async function start() {
   $('#laster').hidden = true;
   $('#app').hidden = false;
   bindHendelser();
+  // En invitasjonslenke ser slik ut: …/#spill=KODE
+  const invitasjon = location.hash.match(/^#spill=([A-Za-z0-9]{6})$/);
+  if (invitasjon) return aapneFlerspill(invitasjon[1].toUpperCase());
   S = hent();
   // #demo starter et ferdig spill uten lagring, nyttig for å vise frem og for skjermbilder.
   if (location.hash.startsWith('#demo')) { demo = true; S = motor.nyttSpill(M, { parti: 'KrF', seed: 42 }); }
@@ -50,33 +68,43 @@ async function start() {
 
 // Alle handlinger går gjennom motorens trekk, slik at spillet kan spilles av på nytt (og senere deles i multiplayer).
 function trekk(tr) {
+  if (mp) return flerTrekk(tr);
   const r = motor.utfor(M, S, tr);
   if (r?.feil) toast(r.feil); else lagre();
   return r;
 }
 
 function lagre() {
-  if (demo) return;
+  if (demo || mp) return;
   try { localStorage.setItem(LAGRING, JSON.stringify(S)); } catch { /* privat modus: spillet virker, men lagres ikke */ }
 }
 function hent() {
   try {
     const t = localStorage.getItem(LAGRING);
     const s = t && JSON.parse(t);
-    return s && s.versjon === motor.VERSJON ? motor.migrer(M, s) : null;
+    if (!s || s.versjon !== motor.VERSJON) return null;
+    M = modellFor(s.alleKommuner);
+    return motor.migrer(M, s);
   } catch { return null; }
 }
 
 // ---------- Tegning ----------
 
 function tegn() {
+  if (!S) return;
   tegnTopp();
-  ({ innboks: tegnInnboks, landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
+  const r = rolle().rolle;
+  const forste = { statsminister: ['📥', 'Innboks', tegnInnboks], opposisjon: ['🗳️', 'Partiet', tegnParti], ordforer: ['🏠', 'Kommunen', tegnKommunen] }[r];
+  $('#fane1-ikon').textContent = forste[0];
+  $('#fane1-navn').textContent = forste[1];
+  ({ innboks: forste[2], landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
   document.querySelectorAll('.faner button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.fane === fane));
   document.querySelectorAll('.faner button[aria-current]').forEach((b) => b.setAttribute('aria-current', 'page'));
 }
 
 function tegnTopp() {
+  if (mp) return tegnToppFler();
+  $('#avslutt').textContent = S.ferdig ? 'Til valgnatten →' : 'Avslutt kvartal →';
   const ko = motor.koSummer(M, S);
   const plasser = M.kal.kalender.plasser;
   $('#kvartal').textContent = motor.kvartalEtikett(M, S.kvartal);
@@ -200,7 +228,7 @@ function spakTekst(s, v) {
 }
 
 function tegnBudsjett() {
-  const aapent = motor.erBudsjettKvartal(M, S);
+  const aapent = motor.erBudsjettKvartal(M, S) && erPM();
   const r = S.logg.at(-1).regnskap;
   const neste = M.kal.budsjettKvartaler.map((k) => M.kal.kvartalNavn[k].toLowerCase()).join(' og ');
   let effekt = 0;
@@ -222,7 +250,7 @@ function tegnBudsjett() {
   $('#innhold').innerHTML = `
     <div class="banner ${aapent ? 'aapent' : ''}">${aapent
       ? `<b>Budsjettet kan endres nå.</b> Endringene stemmes over i Stortinget når kvartalet avsluttes. Effekt på statskassen: <b>${effekt >= 0 ? '+' : ''}${nb(effekt, 1)} mrd. kr i året</b>, før folk og bedrifter reagerer.`
-      : `Budsjettet er låst. Det kan endres om ${esc(neste)}.`}</div>
+      : erPM() ? `Budsjettet er låst. Det kan endres om ${esc(neste)}.` : 'Budsjettet er statsministerens. Du kan følge med her og stemme over det under «Storting».'}</div>
     ${aapent ? budsjettTing() : ''}
     ${aapent ? '<button class="sekundaer" type="button" id="nullstill">Tilbakestill endringer</button>' : ''}
     ${r ? `<p class="seksjon-tittel">Statens regnskap forrige kvartal (mrd. kr)</p>
@@ -272,11 +300,12 @@ function tingPanel(r, type) {
   const pst = (v) => (v / tot) * 100;
   const rad = (p) => {
     let grunn = '';
-    if (p.regjering) grunn = 'Ditt parti';
-    else if (p.avtale) grunn = 'Har fått avtale med deg';
+    if (p.regjering) grunn = erPM() ? 'Ditt parti' : 'Regjeringspartiet';
+    else if (p.egen) grunn = `Partilederen har bestemt seg${p.id === rolle().parti ? ' (deg)' : ''}`;
+    else if (p.avtale) grunn = erPM() ? 'Har fått avtale med deg' : 'Har avtale med regjeringen';
     else if (p.grunn && Math.abs(p.grunn.b) > 0.1) grunn = `${p.grunn.b > 0 ? 'Liker' : 'Misliker'}: ${endringNavn(p.grunn.id, r.endringer[p.grunn.id])}`;
     else grunn = 'Ser ingen grunn til å hjelpe regjeringen';
-    const knapp = !p.regjering && (p.stemme !== 'ja' || p.avtale)
+    const knapp = erPM() && type !== 'ferdig' && !p.regjering && (p.stemme !== 'ja' || p.avtale)
       ? `<button class="avtale${p.avtale ? ' inngatt' : ''}" type="button" data-avtale="${p.id}" data-type="${type}">${p.avtale ? '✓ Avtale' : 'Tilby'}: ${esc(p.onske.tekst)}${p.avtale ? '' : ' · 1 kapital'}</button>` : '';
     return `<div class="tparti"><span class="prikk" style="background:${p.farge}"></span>
       <span class="pnavn">${esc(p.kort)} <small>${p.seter}</small></span>
@@ -300,6 +329,11 @@ function budsjettTing() {
 }
 
 function tegnStorting() {
+  if (!erPM()) {
+    $('#innhold').innerHTML = `${malingHtml()}${avstemningerHtml()}
+      <div class="banner">Statsministeren lager forslagene. Partiene stemmer når kvartalet er over. Under «Partiet» setter du prisen for støtten din og kan fremme mistillit.</div>`;
+    return;
+  }
   const reformer = M.spaker.filter((s) => s.gruppe === 'Reform');
   const F = S.reformForslag;
   const besk = (id) => M.kart.variabler[M.idx[id]]?.beskrivelse || '';
@@ -324,26 +358,33 @@ function tegnStorting() {
     panel = `<div class="forslag">
       <p class="seksjon-tittel">Ditt forslag</p>
       <ul>${Object.entries(e).map(([id, d]) => `<li>${esc(M.spakMap[id].navn)}: <b>${esc(M.spakMap[id].trinn[S.spaker[id] + d])}</b></li>`).join('')}
-      ${S.reformAvtaler.map((id) => `<li class="noyt">Avtale: ${esc(M.ting.partier.find((p) => p.id === id).onske.tekst)}</li>`).join('')}</ul>
+      ${S.reformAvtaler.map((id) => `<li class="noyt">Avtale: ${esc(motor.partier(M, S).find((p) => p.id === id).onske.tekst)}</li>`).join('')}</ul>
       <p>Statskassen: <b class="${mrdV >= 0 ? 'opp' : 'ned'}">${mrdV >= 0 ? '+' : '−'}${nb(Math.abs(mrdV), 1)} mrd. kr i året</b>, før folk og bedrifter reagerer.</p>
       ${tingPanel(r, 'reform')}
       <div class="knapper"><button class="hoved" type="button" id="leggfrem">Legg frem for Stortinget · ${motor.reformKost(S)} kapital, 1 kalenderplass</button>
       <button class="sekundaer" type="button" id="forkast">Forkast forslaget</button></div>
     </div>`;
   }
-  const maling = motor.maling(M, S);
-  const malingHtml = `<p class="seksjon-tittel">Meningsmåling nå · hvis det var valg i dag</p>
-    <div class="maling-bar" aria-hidden="true">${maling.map((p) => `<span style="width:${p.andel}%;background:${p.farge}"></span>`).join('')}</div>
-    <div class="maling-liste">${maling.map((p) => `<span><i style="background:${p.farge}"></i>${esc(p.kort)} <b>${nb(p.andel, 1)}</b>${p.regjering ? ' <small class="noyt">deg</small>' : ''}</span>`).join('')}</div>`;
+  const utsatt = motor.utsattAvstemning(M, S);
   $('#innhold').innerHTML = `
-    ${malingHtml}
-    <div class="banner">Du leder en mindretallsregjering. Lag et forslag med én eller flere reformer, se hvordan partiene vil stemme, og kjøp støtte med avtaler. Avstemningen skjer med en gang.</div>
-    ${panel}
+    ${malingHtml()}
+    ${avstemningerHtml()}
+    <div class="banner">Du leder en mindretallsregjering. Lag et forslag med én eller flere reformer, se hvordan partiene vil stemme, og kjøp støtte med avtaler. ${utsatt ? 'Partiene med spillere stemmer selv, og avstemningen skjer når kvartalet er over.' : 'Avstemningen skjer med en gang.'}</div>
+    ${S.forslag ? '' : panel}
     <p class="seksjon-tittel">Reformer</p>
     <div class="reformer">${reformer.map(kort).join('')}</div>`;
 }
 
+function malingHtml() {
+  const maling = motor.maling(M, S);
+  const egen = rolle().parti;
+  return `<p class="seksjon-tittel">Meningsmåling nå · hvis det var valg i dag</p>
+    <div class="maling-bar" aria-hidden="true">${maling.map((p) => `<span style="width:${p.andel}%;background:${p.farge}"></span>`).join('')}</div>
+    <div class="maling-liste">${maling.map((p) => `<span><i style="background:${p.farge}"></i>${esc(p.kort)} <b>${nb(p.andel, 1)}</b>${(erPM() && p.regjering) || p.id === egen ? ' <small class="noyt">deg</small>' : p.regjering ? ' <small class="noyt">regjering</small>' : ''}</span>`).join('')}</div>`;
+}
+
 function visAvstemning(r) {
+  if (r.utsatt) return toast('Forslaget er lagt frem. Stortinget stemmer når kvartalet er over.');
   aapneArk(`
     <div class="ark-topp"><h2>${r.vedtas ? 'Vedtatt!' : 'Nederlag i Stortinget'}</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
     <p>${esc(r.tekst)}</p>
@@ -430,45 +471,78 @@ function ksPanel() {
     <div class="ting">
       <div class="salbar" aria-hidden="true"><span class="ja" style="width:${pst}%"></span><span class="nei" style="width:${100 - pst}%"></span><i></i></div>
       <p class="resultat">${pst} % av vekten sier ja → ${r.enighet ? '<b class="opp">Enighet</b>' : '<b class="ned">Brudd</b>'}</p>
-      ${r.kommuner.map((k) => `<div class="krad"><span class="prikk" style="background:${partiFarge(k.parti)}"></span>
+      ${ksRader(r.kommuner).map((k) => `<div class="krad"><span class="prikk" style="background:${partiFarge(k.parti)}"></span>
         <span>${esc(k.navn)} <small class="noyt">${esc(partiKort(k.parti))}${k.parti === regj ? ', ditt parti' : ''}</small></span>
         <span class="noyt">krever ${nb(k.krav)}</span><span class="stemme ${k.ja ? 'ja' : 'nei'}">${k.ja ? 'Ja' : 'Nei'}</span></div>`).join('')}
+      ${ksResten(r.kommuner)}
     </div>
     <button class="hoved" type="button" id="ks-legg">Legg frem tilbudet · 1 kapital</button>
   </div>`;
 }
 
+// Med alle landets kommuner vises bare profilkommunene og de som har spiller. Resten finnes med søk.
+const synligKommune = (k) => k.profil || mp?.st?.spillere.some((s) => s.plass.kommune === k.id);
+const ksRader = (liste) => (liste.length > 20 ? liste.filter((k) => synligKommune(M.kommuneMap[k.id])) : liste);
+function ksResten(liste) {
+  const vist = ksRader(liste);
+  if (vist.length === liste.length) return '';
+  const andre = liste.filter((k) => !vist.includes(k));
+  return `<p class="noyt" style="font-size:13px">Og ${andre.length} andre kommuner: ${andre.filter((k) => k.ja).length} sier ja, ${andre.filter((k) => !k.ja).length} sier nei.</p>`;
+}
+let kommuneSok = '';
+
 function tegnKommuner() {
-  const aapent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S);
+  const aapent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S) && erPM();
   const vaar = M.kal.kvartalNavn[M.kdata.ksKvartal ?? 1].toLowerCase();
   const status = S.ks.aar >= 0
     ? `Siste KS-forhandling: ${S.ks.enighet ? 'enighet' : 'brudd'} om ${nb(S.ks.mrd)} mrd. kr${S.ks.oremerket ? `, øremerket ${S.ks.oremerket === 'eldre' ? 'eldreomsorg' : 'skole'}` : ''}. `
     : '';
+  $('#innhold').innerHTML = `
+    ${aapent ? ksPanel() : `<div class="banner">${status}Neste KS-forhandling er om ${esc(vaar)}en. Kommunevalg ${esc(motor.kvartalEtikett(M, M.kdata.kommunevalgKvartal).toLowerCase())}.</div>`}
+    <p class="seksjon-tittel">${M.kommuner.length} kommuner · trykk for detaljer</p>
+    ${M.kommuner.length > 20 ? `<div class="skjema"><label for="k-sok">Finn kommune</label><input id="k-sok" type="search" placeholder="Skriv navn eller fylke" value="${esc(kommuneSok)}" autocomplete="off"></div>` : ''}
+    <div class="kommuneliste" id="kommuneliste"></div>`;
+  tegnKommuneliste();
+}
+
+function tegnKommuneliste() {
+  const sok = kommuneSok.trim().toLowerCase();
+  const liste = sok ? M.kommuner.filter((k) => k.navn.toLowerCase().includes(sok) || k.fylke?.toLowerCase().includes(sok)).slice(0, 40) : M.kommuner.filter(synligKommune);
   const kort = (k) => {
     const st = S.kommuner[k.id];
     return `<button class="kommune" type="button" data-kommune="${k.id}">
       <span class="k-topp"><b>${esc(k.navn)}</b><span class="noyt">${nb(k.innbyggere * 1000)} innb.</span></span>
-      <span class="k-ordf">${ansikt({ navn: st.ordforer, farge: partiFarge(st.parti) })}${esc(st.ordforer)} <small class="noyt">${esc(partiKort(st.parti))}</small></span>
+      <span class="k-ordf">${ansikt({ navn: ordforerNavn(k.id), farge: partiFarge(st.parti) })}${esc(ordforerNavn(k.id))} <small class="noyt">${esc(partiKort(st.parti))}</small></span>
       <span class="k-tall">Økonomi <b class="${okonomiKlasse(st.okonomi)}">${okonomiTekst(st.okonomi)}</b> · eiendomsskatt <b>${st.eiendomsskatt} ‰</b>${st.robek ? ' <span class="brikke kost">ROBEK</span>' : ''}</span>
       <span class="k-humor">${misnoyeTekst(st.misnoye)}</span>
     </button>`;
   };
-  $('#innhold').innerHTML = `
-    ${aapent ? ksPanel() : `<div class="banner">${status}Neste KS-forhandling er om ${esc(vaar)}en. Kommunevalg ${esc(motor.kvartalEtikett(M, M.kdata.kommunevalgKvartal).toLowerCase())}.</div>`}
-    <p class="seksjon-tittel">${M.kommuner.length} kommuner · trykk for detaljer</p>
-    <div class="kommuneliste">${M.kommuner.map(kort).join('')}</div>`;
+  $('#kommuneliste').innerHTML = liste.map(kort).join('') || '<p class="tom">Ingen kommune passer.</p>';
+}
+
+// Spilleren som er ordfører, ellers den oppdiktede ordføreren.
+function ordforerNavn(id) {
+  const sp = mp?.st?.spillere.find((s) => s.plass.kommune === id);
+  return sp ? sp.navn : S.kommuner[id].ordforer;
 }
 
 function visKommune(id) {
   const k = M.kommuneMap[id], st = S.kommuner[id];
+  aapneArk(`
+    <div class="ark-topp"><div class="replikk">${ansikt({ navn: ordforerNavn(id), farge: partiFarge(st.parti) }, true)}<div><h2>${esc(k.navn)}</h2>
+      <span>Ordfører ${esc(ordforerNavn(id))} (${esc(partiKort(st.parti))}) · ${esc(k.fylke)}</span></div></div>
+      <button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    ${kommuneDetaljer(id)}`);
+}
+
+function kommuneDetaljer(id) {
+  const k = M.kommuneMap[id], st = S.kommuner[id];
   const krav = motor.ksKrav(M, S).find((x) => x.id === id);
   const saker = S.aktive.filter((a) => M.saker[a.id].kommuneId === id && a.parkertTil === undefined);
   const rad = (t, v) => `<tr><td>${t}</td><td>${v}</td></tr>`;
-  aapneArk(`
-    <div class="ark-topp"><div class="replikk">${ansikt({ navn: st.ordforer, farge: partiFarge(st.parti) }, true)}<div><h2>${esc(k.navn)}</h2>
-      <span>Ordfører ${esc(st.ordforer)} (${esc(partiKort(st.parti))}) · ${esc(k.fylke)}</span></div></div>
-      <button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
-    <p>${esc(k.tekst)}</p>
+  const spiller = mp?.st?.spillere.find((s) => s.plass.kommune === id);
+  return `
+    ${k.tekst ? `<p>${esc(k.tekst)}</p>` : ''}
     <table class="regnskap">
       ${rad('Innbyggere', nb(k.innbyggere * 1000))}
       ${rad('Kommuneøkonomi', `<b class="${okonomiKlasse(st.okonomi)}">${okonomiTekst(st.okonomi)}</b>${st.robek ? ' · på ROBEK-lista' : ''}`)}
@@ -477,10 +551,39 @@ function visKommune(id) {
       ${rad('Holdning til regjeringen', misnoyeTekst(st.misnoye))}
       ${rad('Krav i KS-forhandlingene', `${nb(krav.krav)} mrd. kr`)}
     </table>
-    <p class="notat">Ordføreren drømmer om ${esc(k.prosjekt.tekst)} til ${k.prosjekt.mrd < 1 ? `${nb(k.prosjekt.mrd * 1000)} mill.` : `${nb(k.prosjekt.mrd, 1)} mrd.`} kr. Og om at du skal betale.</p>
-    ${saker.length ? `<p class="seksjon-tittel">Saker fra ${esc(k.navn)} i innboksen din</p>
-      <div class="valgliste">${saker.map((a) => `<button class="valg" type="button" data-apne-sak="${a.id}"><span class="bokstav">${HEAT[Math.floor(a.heat)]}</span><span class="tekst">${esc(M.saker[a.id].tittel)}</span></button>`).join('')}</div>` : ''}
-    <p class="noyt" style="font-size:13px">Ordføreren styres av datamaskinen. I multiplayer kan en spiller ta over kommunen.</p>`);
+    ${k.prosjekt ? `<p class="notat">Ordføreren drømmer om ${esc(k.prosjekt.tekst)} til ${k.prosjekt.mrd < 1 ? `${nb(k.prosjekt.mrd * 1000)} mill.` : `${nb(k.prosjekt.mrd, 1)} mrd.`} kr. Og om at staten skal betale.</p>` : ''}
+    ${ssbTabell(k)}
+    ${saker.length ? `<p class="seksjon-tittel">Saker fra ${esc(k.navn)} i ${erPM() ? 'innboksen din' : 'statsministerens innboks'}</p>
+      <div class="valgliste">${saker.map((a) => `<button class="valg" type="button" ${erPM() ? `data-apne-sak="${a.id}"` : 'disabled'}><span class="bokstav">${HEAT[Math.floor(a.heat)]}</span><span class="tekst">${esc(M.saker[a.id].tittel)}</span></button>`).join('')}</div>` : ''}
+    <p class="noyt" style="font-size:13px">${spiller ? `Kommunen styres av ${esc(spiller.navn)}.` : 'Ordføreren styres av datamaskinen. I flerspiller kan en spiller ta over kommunen.'}${st.tapteValg !== undefined ? ' Ordføreren tapte kommunevalget og sitter som fungerende.' : ''}</p>`;
+}
+
+// Kommunens ekte regnskap fra SSB (KOSTRA). Sektorene er netto driftsutgifter.
+const SEKTOR = { grunnskole: 'Grunnskole', barnehage: 'Barnehage', pleieOmsorg: 'Pleie og omsorg', helse: 'Helse', sosial: 'Sosialhjelp', barnevern: 'Barnevern', kultur: 'Kultur og idrett', administrasjon: 'Administrasjon' };
+function ssbTabell(k) {
+  const r = k.ssb;
+  if (!r) return '';
+  const L = M.ssb.landet;
+  const mill = (v) => (v >= 1000 ? `${nb(v / 1000, 1)} mrd.` : `${nb(v, v < 10 ? 1 : 0)} mill.`);
+  const krPer = (v, l) => `${nb(v)} kr <small class="noyt">(landet ${nb(l)})</small>`;
+  const pst = (v, l) => `${nb(v, 1)} % <small class="noyt">(landet ${nb(l, 1)})</small>`;
+  const sektorer = Object.entries(r.sektorer || {}).filter(([, v]) => v > 0);
+  const maks = Math.max(...sektorer.map(([, v]) => v));
+  return `<p class="seksjon-tittel">Kommuneregnskapet ${M.ssb.aar.regnskap} · ekte tall fra SSB</p>
+    <table class="regnskap">
+      <tr><td>Brutto driftsinntekter</td><td>${mill(r.driftsinntekter)} kr</td></tr>
+      <tr><td>Frie inntekter per innbygger</td><td>${krPer(r.frieInntekterPerInnb, L.frieInntekterPerInnb)}</td></tr>
+      <tr><td>Skatt per innbygger</td><td>${krPer(r.skattPerInnb, L.skattPerInnb)}</td></tr>
+      <tr><td>Netto driftsresultat</td><td class="${r.nettoDriftsresultat >= 1.75 ? 'opp' : r.nettoDriftsresultat < 0 ? 'ned' : ''}">${pst(r.nettoDriftsresultat, L.nettoDriftsresultat)}</td></tr>
+      <tr><td>Disposisjonsfond</td><td>${pst(r.disposisjonsfond, L.disposisjonsfond)}</td></tr>
+      <tr><td>Netto lånegjeld per innbygger</td><td>${krPer(r.lanegjeldPerInnb, L.lanegjeldPerInnb)}</td></tr>
+      <tr><td>Eiendomsskatt</td><td>${r.eiendomsskattMill > 0 ? `${mill(r.eiendomsskattMill)} kr${r.eiendomsskattBolig ? `, bolig ${nb(r.eiendomsskattBolig, 1)} ‰` : ', ikke på bolig'}` : 'Ingen'}</td></tr>
+      <tr><td>Andel 67 år og eldre</td><td>${pst(r.andel67, L.andel67)}</td></tr>
+      <tr><td>Sentralitet (1 = mest sentral)</td><td>${r.sentralitet}</td></tr>
+    </table>
+    ${sektorer.length ? `<p class="seksjon-tittel">Hva pengene går til (netto driftsutgifter)</p>
+    <div class="sektorer">${sektorer.map(([id, v]) => `<div class="sektor"><span>${SEKTOR[id] || id}</span><span class="stolpe"><i style="width:${Math.round(v / maks * 100)}%"></i></span><b>${mill(v)}</b></div>`).join('')}</div>` : ''}
+    <p class="noyt" style="font-size:12px">Kilde: SSB, KOSTRA-regnskap ${M.ssb.aar.regnskap} for kommunekonsernet og folketall 1.1.${M.ssb.aar.befolkning}. SSB publiserer ikke kommunebudsjettene, så dette er regnskapet. Tallene setter startpunktet. Resten avgjøres i spillet.</p>`;
 }
 
 // ---------- Husholdningene ----------
@@ -652,8 +755,17 @@ function visValg() {
     : (god ? 'Du tapte valget, men landet har det bedre. Om 20 år skriver noen en biografi om deg med tittelen «Den undervurderte».'
       : 'Upopulær og uten varige spor. Du får et veinavn i en kommune som snart slås sammen med nabokommunen.');
   const kv = S.sisteVis.kjopekraft;
+  let egen = '';
+  if (mp && rolle().rolle === 'opposisjon') {
+    const p = v.partier.find((q) => q.id === rolle().parti);
+    egen = `<div class="banner aapent"><b>${esc(p.navn)}: ${nb(p.andel, 1)} % og ${p.mandater} mandater.</b> ${v.nyRegjering === p.id ? 'Dere danner regjering. Gratulerer, statsminister!' : 'Dere blir i opposisjon.'}</div>`;
+  } else if (mp && rolle().rolle === 'ordforer') {
+    const st = S.kommuner[rolle().kommune];
+    egen = `<div class="banner aapent"><b>${esc(M.kommuneMap[rolle().kommune].navn)}:</b> økonomien er ${okonomiTekst(st.okonomi).toLowerCase()}, og innbyggerne er ${misnoyeTekst(st.misnoye).slice(2).toLowerCase()}.${st.tapteValg !== undefined ? ' Du tapte kommunevalget, men satt som fungerende.' : ''}</div>`;
+  }
   aapneArk(`
     <div class="ark-topp"><h2>Valgnatt</h2></div>
+    ${egen}
     <p class="seksjon-tittel">Regjeringens oppslutning</p>
     <div class="stor-tall ${v.gjenvalgt ? 'opp' : 'ned'}">${nb(v.oppslutning, 1)} %</div>
     <p>${v.gjenvalgt ? `Du er gjenvalgt! Du trengte ${M.kal.valgTerskel} %.` : `Du trengte ${M.kal.valgTerskel} %. Du er ute.`}
@@ -691,19 +803,32 @@ function visStart(kanAvbryte = false) {
       <li>Ignorerte saker vokser. 🕯️ ulmer, ⚠️ haster, 🔥 brenner.</li>
       <li>Du leder en <b>mindretallsregjering</b>. Budsjett og reformer må gjennom Stortinget, og du må forhandle med de andre partiene.</li>
       <li>Statsbudsjettet kan endres om våren og høsten. Reformer kan legges frem når som helst.</li>
-      <li><b>${M.kommuner.length} kommuner</b> med egne ordførere vil ha penger. Hver vår forhandler du med KS, og midt i perioden er det kommunevalg.</li>
+      <li><b>Kommunene</b> har egne ordførere og vil ha penger. Hver vår forhandler du med KS, og midt i perioden er det kommunevalg.</li>
       <li>Til slutt dømmer historiebøkene deg: ble landet faktisk bedre?</li>
     </ul>
     <div class="skjema"><label for="parti-valg">Ditt parti</label>
       <select id="parti-valg">${PARTIER.map((p) => `<option>${esc(p)}</option>`).join('')}</select></div>
-    <p class="noyt" style="font-size:13px">Versjon 0.3. Partiet er foreløpig bare et navn. Tallene er grovt kalibrert og vil bli justert.</p>
-    <button class="hoved" type="button" data-start>Bli statsminister</button>`);
+    <label class="avkrysning"><input type="checkbox" id="alle-kommuner"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner, med ekte regnskap fra SSB (ellers 13)</label>
+    <p class="noyt" style="font-size:13px">Versjon 0.4. Tallene er grovt kalibrert og vil bli justert.</p>
+    <button class="hoved" type="button" data-start>Bli statsminister</button>
+    <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>`);
 }
 
 function visMeny() {
+  if (mp) {
+    const lenke = `${location.origin}${location.pathname}#spill=${mp.kode}`;
+    return aapneArk(`
+      <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+      <p>Du spiller flerspill ${esc(mp.kode)} som ${esc(plassNavn(mp.st.meg.plass).toLowerCase())}. Spillet lagres på serveren.</p>
+      <p class="seksjon-tittel">Med i spillet</p>
+      <ul class="spillerliste">${mp.st.spillere.map((s) => `<li><b>${esc(s.navn)}</b>${s.klar ? ' ✓' : ''}<span>${esc(plassNavn(s.plass))}</span></li>`).join('')}</ul>
+      <div class="lenkeboks"><code>${esc(lenke)}</code><button class="sekundaer" type="button" data-del="${esc(lenke)}">Del lenken</button></div>
+      <button class="sekundaer" type="button" data-forlat>Tilbake til ditt eget spill</button>`);
+  }
   aapneArk(`
     <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
     <p>Spillet lagres automatisk i denne nettleseren.</p>
+    <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>
     <button class="sekundaer" type="button" data-bekreft-nytt>Start ny periode</button>
     <div id="bekreft" hidden class="banner">Sikker? Nåværende spill blir slettet.
       <div style="display:flex;gap:8px;margin-top:8px"><button class="hoved" type="button" data-nytt>Ja, start på nytt</button><button class="sekundaer" type="button" data-lukk>Avbryt</button></div></div>`);
@@ -744,6 +869,19 @@ function bindHendelser() {
     }
     const hus = e.target.closest('[data-hus]');
     if (hus) return visHusholdning(hus.dataset.hus);
+    const stem = e.target.closest('[data-stem]');
+    if (stem) { trekk({ t: 'stem', sak: stem.dataset.stem, stemme: stem.dataset.stemme }); return tegn(); }
+    const utsp = e.target.closest('[data-utspill]');
+    if (utsp) { if (!trekk({ t: 'utspill', tema: utsp.dataset.utspill })?.feil) toast('Utspillet er ute.'); return tegn(); }
+    const kd = e.target.closest('[data-krav-d]');
+    if (kd) { const sp = M.spakMap[kravUtkast.spak]; kravUtkast.d = Math.round((kravUtkast.d + +kd.dataset.kravD * sp.steg) / sp.steg) * sp.steg; return tegnParti(); }
+    if (e.target.closest('#krav-sett')) { if (!trekk({ t: 'krav', spak: kravUtkast.spak, d: kravUtkast.d })?.feil) toast('Kravet er satt.'); return tegn(); }
+    if (e.target.closest('#krav-standard')) { trekk({ t: 'krav', spak: null }); kravUtkast = null; return tegn(); }
+    if (e.target.closest('#mistillit')) { if (!trekk({ t: 'mistillit' })?.feil) toast('Mistillitsforslaget er fremmet.'); return tegn(); }
+    const es = e.target.closest('[data-eskatt]');
+    if (es) { trekk({ t: 'eiendomsskatt', promille: S.kommuner[rolle().kommune].eiendomsskatt + +es.dataset.eskatt }); return tegn(); }
+    const kk = e.target.closest('[data-kskrav]');
+    if (kk) { const id = rolle().kommune; trekk({ t: 'kommuneKrav', mrd: motor.ksKrav(M, S).find((x) => x.id === id).krav + +kk.dataset.kskrav }); return tegn(); }
     const tall = e.target.closest('[data-spor]');
     if (tall) { spor = [tall.dataset.spor]; return visSpor(); }
     if (e.target.id === 'vismer') { visMer = !visMer; return tegnLandet(); }
@@ -766,6 +904,7 @@ function bindHendelser() {
 
   // Under dragning oppdateres bare teksten; hele budsjettet tegnes på nytt når glidebryteren slippes.
   $('#innhold').addEventListener('input', (e) => {
+    if (e.target.id === 'k-sok') { kommuneSok = e.target.value; return tegnKommuneliste(); }
     const id = e.target.dataset.spak;
     if (!id) return;
     const o = document.getElementById('o-' + id);
@@ -774,6 +913,7 @@ function bindHendelser() {
   });
   $('#innhold').addEventListener('change', (e) => {
     if (e.target.id === 'oremerk') { ksUtkast.oremerket = e.target.value; return tegnKommuner(); }
+    if (e.target.id === 'krav-spak') { kravUtkast = { spak: e.target.value, d: M.spakMap[e.target.value].steg }; return tegnParti(); }
     const id = e.target.dataset.spak;
     if (!id) return;
     trekk({ t: 'spak', id, verdi: +e.target.value });
@@ -783,6 +923,7 @@ function bindHendelser() {
 
   $('#avslutt').addEventListener('click', () => {
     if (S.ferdig) return visValg();
+    if (mp) return klar();
     const rapport = trekk({ t: 'simuler' });
     tegn();
     visAvis(rapport);
@@ -793,6 +934,7 @@ function bindHendelser() {
   $('#ark').addEventListener('click', (e) => {
     const t = e.target;
     if (t === $('#ark')) return S ? lukkArk() : undefined;
+    if (t.closest('[data-forlat],[data-del],[data-mp-ny],[data-mp-aapne],[data-mp-opprett],[data-mp-bli-med],[data-mp-start]')) return flerKlikk(t);
     if (t.closest('[data-lukk]')) return lukkArk();
     const sp = t.closest('[data-spor]');
     if (sp) {
@@ -816,14 +958,421 @@ function bindHendelser() {
     if (angre) { trekk({ t: 'angre', sak: angre.dataset.angre }); lukkArk(); tegn(); return; }
     if (t.closest('[data-videre]')) { if (S.ferdig) visValg(); else lukkArk(); return; }
     if (t.closest('[data-bekreft-nytt]')) { $('#bekreft').hidden = false; return; }
-    if (t.closest('[data-nytt]')) { visStart(); return; }
+    if (t.closest('[data-nytt]')) { if (mp) return forlatFlerspill(); visStart(); return; }
     if (t.closest('[data-start]')) {
+      M = modellFor($('#alle-kommuner').checked);
       S = motor.nyttSpill(M, { parti: $('#parti-valg').value });
       fane = 'innboks';
       lagre(); lukkArk(); tegn();
     }
   });
   $('#ark').addEventListener('cancel', (e) => { if (!S) e.preventDefault(); });
+  $('#ark').addEventListener('change', (e) => {
+    if (e.target.id !== 'mp-plass' || !mp?.st?.meg || mp.st.spill.status !== 'lobby') return;
+    iKo(async () => {
+      const r = await fler.handling(mp.kode, mp.token, 'plass', { plass: lesPlass(e.target.value) });
+      if (r.feil) toast(r.feil);
+      e.target.blur();
+      if (r.status) brukStatus(r.status);
+    });
+  });
+  document.addEventListener('visibilitychange', () => { if (mp && document.visibilityState === 'visible') synk(); });
+}
+
+// ---------- Flerspiller ----------
+// Serveren holder fasiten. Nettleseren bygger samme tilstand fra frø og trekk med den samme motoren.
+// Egne trekk vises med en gang og sendes til serveren. Kommer andres trekk imellom, bygges tilstanden på nytt.
+
+const TEMA = { marked: 'Skatt og marked', klima: 'Klima', distrikt: 'Distriktene', orden: 'Lov og orden' };
+const ROLLENAVN = { statsminister: 'Statsminister', opposisjon: 'Opposisjonsleder', ordforer: 'Ordfører' };
+let nett = Promise.resolve();
+let pollTid = null, klokkeTid = null;
+let kravUtkast = null;
+
+const iKo = (f) => (nett = nett.then(f, f));
+const klokkeForskjell = () => (mp?.st ? mp.st.na - mp.mottatt : 0);
+
+function plassNavn(plass, regj = mp?.st?.spill.regjering) {
+  if (plass.kommune) return `Ordfører i ${M.kommuneMap[plass.kommune]?.navn ?? plass.kommune}`;
+  const p = partiet(plass.parti);
+  return `${p?.navn ?? plass.parti}${plass.parti === regj ? ' · statsminister' : ' · opposisjon'}`;
+}
+
+async function aapneFlerspill(kode) {
+  const meg = fler.mineSpill()[kode];
+  if (!meg) return visBliMed(kode);
+  mp = { kode, token: meg.token, st: null, oppsett: null, trekk: [], lokale: [] };
+  S = null;
+  if (location.hash !== `#spill=${kode}`) history.replaceState(null, '', `#spill=${kode}`);
+  aapneArk('<p>Henter spillet …</p>');
+  await synk();
+  clearInterval(pollTid);
+  pollTid = setInterval(() => { if (document.visibilityState === 'visible') synk(); }, 6000);
+  clearInterval(klokkeTid);
+  klokkeTid = setInterval(() => { if (mp && S) tegnToppFler(); }, 15000);
+}
+
+function forlatFlerspill() {
+  clearInterval(pollTid); clearInterval(klokkeTid);
+  mp = null;
+  history.replaceState(null, '', location.pathname);
+  M = modellFor(false);
+  S = hent();
+  fane = 'innboks';
+  if (!S) return visStart();
+  lukkArk();
+  tegn();
+}
+
+function synk() {
+  return iKo(async () => {
+    if (!mp) return;
+    const st = await fler.hentStatus(mp.kode, mp.token, mp.trekk.length);
+    if (st.feil) return st.nett ? toast(st.feil) : visFlerFeil(st.feil);
+    brukStatus(st);
+  });
+}
+
+function visFlerFeil(feil) {
+  aapneArk(`<div class="ark-topp"><h2>Flerspiller</h2></div><p>${esc(feil)}</p>
+    <button class="hoved" type="button" data-forlat>Tilbake til ditt eget spill</button>`);
+}
+
+// Ta imot et svar fra serveren. bekreftet: et eget trekk serveren nettopp har godtatt.
+function brukStatus(st, bekreftet = null) {
+  const forrigeStatus = mp.st?.spill.status;
+  mp.st = st;
+  mp.mottatt = Date.now();
+  if (st.meg) fler.huskSpill(mp.kode, { navn: st.meg.navn });
+  if (!st.oppsett) return visLobby();
+  if (!mp.oppsett) {
+    mp.oppsett = st.oppsett;
+    M = modellFor(st.spill.alleKommuner);
+    S = motor.nyttSpill(M, mp.oppsett);
+    mp.trekk = [];
+  }
+  if (st.fra > mp.trekk.length) { mp.trekk = []; mp.oppsett = null; return synk(); } // hull i rekken: hent alt
+  const nye = st.trekk.slice(mp.trekk.length - st.fra);
+  if (bekreftet) mp.lokale = mp.lokale.filter((t) => t !== bekreftet);
+  // Bare mitt eget trekk kom tilbake: tilstanden er allerede riktig. Ellers må den bygges på nytt.
+  const bareMitt = bekreftet && nye.length === 1 && JSON.stringify(nye[0]) === JSON.stringify(bekreftet);
+  const kvartal = S.kvartal;
+  mp.trekk.push(...nye);
+  if (mp.lokale.length || (bekreftet && !bareMitt)) gjenoppbygg();
+  else if (!bekreftet) for (const tr of nye) motor.utfor(M, S, tr);
+  // Fingeravtrykket avslører om nettleseren og serveren er uenige (for eksempel etter en ny versjon av spillet).
+  if (!mp.lokale.length && st.antall === mp.trekk.length && motor.fingeravtrykk(S) !== st.avtrykk) {
+    gjenoppbygg();
+    if (motor.fingeravtrykk(S) !== st.avtrykk) return nyVersjon();
+  }
+  if (forrigeStatus !== 'igang' && forrigeStatus !== 'ferdig') lukkArk();
+  tegn();
+  if (S.kvartal > kvartal && !$('#ark').open) visAvis(S.logg.at(-1));
+}
+
+function gjenoppbygg() {
+  S = motor.spillAv(M, mp.oppsett, mp.trekk, { hopp: true });
+  for (const t of mp.lokale) motor.utfor(M, S, t);
+}
+
+function nyVersjon() {
+  try {
+    if (!sessionStorage.getItem('primi-ny-versjon')) { sessionStorage.setItem('primi-ny-versjon', '1'); location.reload(); return; }
+  } catch { /* ingen lagring */ }
+  toast('Spillet ditt er i utakt med serveren. Last siden på nytt.');
+}
+
+function flerTrekk(tr) {
+  const st = mp.st;
+  if (st?.spill.status !== 'igang') { toast('Spillet er ikke i gang.'); return { feil: 'Spillet er ikke i gang.' }; }
+  if (!lovligNa(tr, st.runde.maned)) {
+    const f = `Ikke nå. Det er ${st.runde.manedNavn.toLowerCase()} (måned ${st.runde.maned + 1} av 3).`;
+    toast(f);
+    return { feil: f };
+  }
+  const av = rolle();
+  const t = { ...tr, av };
+  if (av.rolle === 'opposisjon') t.parti = av.parti;
+  if (av.rolle === 'ordforer') t.kommune = av.kommune;
+  const r = motor.utfor(M, S, t);
+  if (r?.feil) { toast(r.feil); return r; }
+  mp.lokale.push(t);
+  iKo(async () => {
+    const svar = await fler.handling(mp.kode, mp.token, 'trekk', { trekk: t, fra: mp.trekk.length });
+    if (svar.feil) {
+      toast(svar.feil);
+      mp.lokale = mp.lokale.filter((x) => x !== t);
+      gjenoppbygg();
+      tegn();
+      return;
+    }
+    brukStatus(svar.status, t);
+  });
+  return r;
+}
+
+function klar() {
+  const jeg = mp.st.spillere.find((s) => s.id === mp.st.meg?.id);
+  iKo(async () => {
+    const svar = await fler.handling(mp.kode, mp.token, 'klar', { klar: !jeg?.klar, fra: mp.trekk.length });
+    if (svar.feil) return toast(svar.feil);
+    brukStatus(svar.status);
+  });
+}
+
+function tegnToppFler() {
+  const st = mp.st, r = rolle();
+  const meg = st.spillere.find((s) => s.id === st.meg?.id);
+  $('#kvartal').textContent = motor.kvartalEtikett(M, S.kvartal);
+  $('#parti').textContent = `${ROLLENAVN[r.rolle]} · ${plassNavn(st.meg.plass).split(' · ')[0]} · spill ${mp.kode}`;
+  const regj = motor.regjeringsParti(M, S);
+  const opp = S.sisteVis.oppslutning;
+  let nokler;
+  if (r.rolle === 'statsminister') {
+    const ko = motor.koSummer(M, S);
+    nokler = [[`${nb(opp, 1)} %`, 'Oppslutning'], [S.kapital - ko.kapital, 'Kapital'], [`${ko.kalender}/${M.kal.kalender.plasser}`, 'Kalender'], [`${nb(S.penger.fond / 1000, 1)}k`, 'Fond, mrd.']];
+  } else if (r.rolle === 'opposisjon') {
+    const p = motor.maling(M, S).find((q) => q.id === r.parti);
+    nokler = [[`${nb(p.andel, 1)} %`, `${p.kort} på måling`], [p.seter, 'Seter nå'], [`${nb(opp, 1)} %`, `Regjeringen (${regj.kort})`], [`${nb(S.penger.fond / 1000, 1)}k`, 'Fond, mrd.']];
+  } else {
+    const k = S.kommuner[r.kommune];
+    nokler = [[okonomiTekst(k.okonomi), 'Økonomi'], [`${k.eiendomsskatt} ‰`, 'Eiendomsskatt'], [misnoyeTekst(k.misnoye).split(' ')[0], 'Stemningen'], [`${nb(opp, 1)} %`, `Regjeringen (${regj.kort})`]];
+  }
+  $('#nokkel').innerHTML = nokler.map(([v, t]) => `<div><b>${esc(String(v))}</b><span>${esc(t)}</span></div>`).join('');
+  const klare = st.spillere.filter((s) => s.klar).length;
+  if (st.spill.status === 'ferdig' || S.ferdig) {
+    $('#ko-tekst').textContent = 'Perioden er over.';
+    $('#avslutt').textContent = 'Til valgnatten →';
+  } else {
+    $('#ko-tekst').textContent = `Måned ${st.runde.maned + 1}/3: ${st.runde.manedNavn} · ${fler.igjenTekst(st.runde.frist, klokkeForskjell())} · ${klare} av ${st.spillere.length} klare`;
+    $('#avslutt').textContent = meg?.klar ? '✓ Klar (angre)' : 'Klar →';
+  }
+  const apne = (S.forslag ? 1 : 0) + (S.mistillit ? 1 : 0) + (motor.erBudsjettKvartal(M, S) && st.runde.maned > 0 ? 1 : 0);
+  $('#merke').textContent = r.rolle === 'statsminister'
+    ? (S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id)).length || '')
+    : r.rolle === 'opposisjon' && apne ? apne : '';
+  $('#merke-ks').textContent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S) ? 'KS' : '';
+}
+
+// Avstemningene som står åpne nå, med egne stemmeknapper for opposisjonen.
+function avstemningerHtml() {
+  const r = rolle();
+  const deler = [];
+  const knapper = (sak) => {
+    if (r.rolle !== 'opposisjon') return '';
+    const valgt = S.stemmer?.[r.parti]?.[sak];
+    return `<div class="stemmeknapper">${['ja', 'nei', 'avstar'].map((v) => `<button type="button" class="${valgt === v ? 'valgt ' : ''}${v}" data-stem="${sak}" data-stemme="${v}">${STEMME[v]}</button>`).join('')}</div>
+      <p class="noyt" style="font-size:13px">${valgt ? `Du stemmer ${STEMME[valgt].toLowerCase()}. Du kan ombestemme deg til kvartalet er over.` : 'Stemmer du ikke, stemmer partisekretæren etter partiets syn.'}</p>`;
+  };
+  if (S.mistillit) {
+    const m = motor.mistillitStemmer(M, S, S.mistillit.parti);
+    deler.push(`<div class="forslag mistillit"><p class="seksjon-tittel">Mistillitsforslag fra ${esc(partiKort(S.mistillit.parti))}</p>
+      <p>Stemmes over når kvartalet er over. Får forslaget ${Math.floor(M.ting.seter / 2) + 1} stemmer, går regjeringen av, og det største partiet som stemte for, danner ny regjering.</p>
+      ${salHtml(m)}${knapper('mistillit')}
+      ${erPM() ? '<p class="hjelp">Partier som får en avtale med deg dette kvartalet, stemmer ikke for mistillit.</p>' : ''}</div>`);
+  }
+  if (S.forslag) {
+    const f = S.forslag;
+    const st = motor.stemmer(M, S, f.endringer, f.avtaler, true, 'reform');
+    deler.push(`<div class="forslag"><p class="seksjon-tittel">Reformforslag til avstemning</p><p><b>${esc(f.tekst)}</b></p>
+      ${tingPanel(st, 'ferdig')}${knapper('reform')}</div>`);
+  }
+  if (motor.erBudsjettKvartal(M, S) && (!erPM() || mp)) {
+    const e = motor.budsjettEndringer(M, S);
+    if (Object.keys(e).length && !erPM()) {
+      const st = motor.stemmer(M, S, e, S.budsjettAvtaler, false, 'budsjett');
+      deler.push(`<div class="forslag"><p class="seksjon-tittel">Statsbudsjettet til avstemning</p>
+        <ul>${Object.entries(e).map(([id, d]) => `<li>${esc(stor(endringNavn(id, d)))}: ${esc(spakTekst(M.spakMap[id], S.spaker[id]))}</li>`).join('')}</ul>
+        ${tingPanel(st, 'ferdig')}${knapper('budsjett')}</div>`);
+    } else if (!erPM()) deler.push('<p class="noyt">Statsministeren har ikke foreslått endringer i budsjettet ennå.</p>');
+  }
+  return deler.length ? `<p class="seksjon-tittel">Til avstemning</p>${deler.join('')}` : '';
+}
+
+function salHtml(m) {
+  const tot = m.ja + m.nei || 1;
+  return `<div class="ting"><div class="salbar" aria-hidden="true"><span class="ja" style="width:${m.ja / tot * 100}%"></span><span class="nei" style="width:${m.nei / tot * 100}%"></span><i></i></div>
+    <p class="resultat">For ${m.ja} · Mot ${m.nei} → ${m.falt ? '<b class="ned">Regjeringen faller</b>' : '<b class="opp">Regjeringen overlever</b>'}</p>
+    ${m.partier.map((p) => `<div class="tparti"><span class="prikk" style="background:${p.farge}"></span><span class="pnavn">${esc(p.kort)} <small>${p.seter}</small></span>
+      <span class="stemme ${p.stemme}">${STEMME[p.stemme]}</span><span class="grunn">${p.egen ? 'Har bestemt seg' : ''}</span></div>`).join('')}</div>`;
+}
+
+// Opposisjonslederens første fane: utspill, prisen for støtte, avstemninger og mistillit.
+function tegnParti() {
+  const r = rolle();
+  const p = motor.partier(M, S).find((q) => q.id === r.parti);
+  const mal = motor.maling(M, S).find((q) => q.id === r.parti);
+  const regj = motor.regjeringsParti(M, S);
+  const brukt = S.utspill?.[r.parti]?.kvartal === S.kvartal;
+  const hjerte = Object.entries(p.akser).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0][0];
+  const sist = S.mistillitSist?.[r.parti] ?? -9;
+  const kanMistillit = !S.mistillit && S.kvartal - sist >= 4;
+  const prognose = motor.mistillitStemmer(M, S, r.parti);
+  const spaker = M.spaker.filter((s) => s.gruppe !== 'Reform');
+  kravUtkast ||= { spak: Object.keys(p.onske.spak)[0], d: Object.values(p.onske.spak)[0] };
+  const ks = M.spakMap[kravUtkast.spak];
+  const maks = 1.5 * ks.indeksPer;
+  $('#innhold').innerHTML = `
+    <div class="rolle-kort" style="border-color:${p.farge}"><b>${esc(p.navn)}</b>
+      <span>${nb(mal.andel, 1)} % på målingen · ${p.seter} seter · ${regj.navn} sitter med regjeringsmakt</span>
+      <p class="noyt">${esc(mp.st.runde.manedTekst)}</p></div>
+    ${avstemningerHtml()}
+    <p class="seksjon-tittel">Utspill · ett per kvartal</p>
+    ${brukt ? '<p class="noyt">Du har kommet med utspillet ditt dette kvartalet.</p>' : `<div class="temaknapper">${Object.entries(TEMA).map(([id, t]) => `<button type="button" class="sekundaer" data-utspill="${id}">${esc(t)}${id === hjerte ? ' ♥' : ''}</button>`).join('')}</div>
+      <p class="hjelp">Et utspill gir partiet ditt velgere og regjeringen litt dårlig presse. Partiets hjertesak (♥) treffer best.</p>`}
+    <p class="seksjon-tittel">Prisen for støtte</p>
+    <p>Regjeringen kan kjøpe stemmene dine med en avtale. Nå krever dere: <b>${esc(p.onske.tekst)}</b></p>
+    <div class="skjema"><label for="krav-spak">Nytt krav</label><select id="krav-spak">${spaker.map((s) => `<option value="${s.id}"${s.id === kravUtkast.spak ? ' selected' : ''}>${esc(s.navn)}</option>`).join('')}</select></div>
+    <div class="trinn"><button type="button" data-krav-d="-1" ${kravUtkast.d - ks.steg < -maks ? 'disabled' : ''} aria-label="Mindre">‹</button>
+      <span><b>${esc(motor.kravTekst(ks, kravUtkast.d))}</b></span>
+      <button type="button" data-krav-d="1" ${kravUtkast.d + ks.steg > maks ? 'disabled' : ''} aria-label="Mer">›</button></div>
+    <div class="knapper"><button class="hoved" type="button" id="krav-sett" ${kravUtkast.d ? '' : 'disabled'}>Sett som partiets krav</button>
+      <button class="sekundaer" type="button" id="krav-standard">Tilbake til «${esc(partiet(r.parti).onske.tekst)}»</button></div>
+    <p class="seksjon-tittel">Mistillit</p>
+    ${S.mistillit ? '<p class="noyt">Et mistillitsforslag er allerede fremmet. Se over.</p>' : kanMistillit
+      ? `<p>Faller regjeringen, danner det største partiet som stemte for, ny regjering. Det kan bli deg. Slår forslaget feil, taper partiet ditt velgere, og du kan ikke prøve igjen på et år.</p>
+        <p class="seksjon-tittel">Hvis dere fremmet forslaget nå</p>${salHtml(prognose)}
+        <button class="hoved" type="button" id="mistillit">Fremme mistillitsforslag</button>`
+      : `<p class="noyt">Partiet fremmet mistillit for under et år siden. Neste mulighet: ${esc(motor.kvartalEtikett(M, sist + 4).toLowerCase())}.</p>`}`;
+}
+
+// Ordførerens første fane: egen kommune, eiendomsskatt og kravet til KS.
+function tegnKommunen() {
+  const id = rolle().kommune;
+  const k = M.kommuneMap[id], st = S.kommuner[id];
+  const krav = motor.ksKrav(M, S).find((x) => x.id === id).krav;
+  const ksApent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S);
+  $('#innhold').innerHTML = `
+    <div class="rolle-kort" style="border-color:${partiFarge(st.parti)}"><b>${esc(k.navn)}</b>
+      <span>Du er ordfører (${esc(partiKort(st.parti))}) · ${nb(k.innbyggere * 1000)} innbyggere · ${esc(k.fylke)}</span>
+      <p class="noyt">${esc(mp.st.runde.manedTekst)}</p></div>
+    <p class="seksjon-tittel">Eiendomsskatt</p>
+    <div class="trinn"><button type="button" data-eskatt="-1" ${st.eiendomsskatt <= 0 ? 'disabled' : ''} aria-label="Lavere">‹</button>
+      <span><b>${st.eiendomsskatt} promille</b></span>
+      <button type="button" data-eskatt="1" ${st.eiendomsskatt >= 7 ? 'disabled' : ''} aria-label="Høyere">›</button></div>
+    <p class="hjelp">Mer eiendomsskatt gir kommunen penger, men huseierne blir sinte, og boutgiftene stiger.</p>
+    <p class="seksjon-tittel">Kravet ditt til KS-forhandlingene</p>
+    <div class="trinn"><button type="button" data-kskrav="-1" ${krav <= 0 ? 'disabled' : ''} aria-label="Mindre">‹</button>
+      <span><b>${nb(krav)} mrd. kr</b> mer til kommunene</span>
+      <button type="button" data-kskrav="1" ${krav >= 12 ? 'disabled' : ''} aria-label="Mer">›</button></div>
+    <p class="hjelp">${ksApent ? 'Forhandlingene pågår nå. Statsministeren legger frem tilbudet sitt i måned 2.' : 'Forhandlingene er om våren.'} Får tilbudet ja fra kommuner med over halvparten av vekten, blir det enighet. Krever alle for mye, blir det brudd, og alle taper.</p>
+    ${kommuneDetaljer(id)}`;
+}
+
+// ---------- Lobby ----------
+
+function visNyttFlerspill() {
+  const navn = (() => { try { return localStorage.getItem('primi-navn') || ''; } catch { return ''; } })();
+  aapneArk(`
+    <div class="ark-topp"><h2>Spill med andre</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    <p>Én er statsminister, partilederne er opposisjon, og ordførerne styrer hver sin kommune. Alle trekker innen fristen. Den som ikke rekker det, får trekkene tatt av autopiloten.</p>
+    <div class="skjema"><label for="mp-navn">Ditt navn</label><input id="mp-navn" maxlength="30" value="${esc(navn)}" autocomplete="nickname"></div>
+    <div class="skjema"><label for="mp-tempo">Tempo</label><select id="mp-tempo">
+      <option value="dag">Én måned per døgn (ett kvartal på tre dager)</option><option value="time">Én måned per time</option>
+      <option value="ti">Én måned per ti minutter</option><option value="lyn">Lynspill: ett minutt per måned</option></select></div>
+    <div class="skjema"><label for="mp-regj">Hvem sitter med regjeringsmakt?</label><select id="mp-regj">${M.ting.partier.map((p) => `<option value="${p.id}">${esc(p.navn)}</option>`).join('')}</select></div>
+    <label class="avkrysning"><input type="checkbox" id="mp-alle"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner (ellers 13)</label>
+    <p class="noyt" style="font-size:13px">Du blir statsminister. Du kan bytte plass i lobbyen før spillet starter.</p>
+    <button class="hoved" type="button" data-mp-opprett>Opprett spill</button>
+    ${mineFlerspillHtml()}`);
+}
+
+function mineFlerspillHtml() {
+  const mine = Object.entries(fler.mineSpill()).sort((a, b) => b[1].sist - a[1].sist);
+  if (!mine.length) return '';
+  return `<p class="seksjon-tittel">Spillene dine</p><div class="valgliste">${mine.map(([k, v]) => `<button class="valg" type="button" data-mp-aapne="${k}"><span class="bokstav">${esc(k.slice(0, 2))}</span><span class="tekst">Spill ${esc(k)}</span><span class="besk">${esc(v.navn || '')}</span></button>`).join('')}</div>`;
+}
+
+async function visBliMed(kode) {
+  aapneArk('<p>Henter invitasjonen …</p>');
+  const st = await fler.hentStatus(kode, '', 0);
+  if (st.feil) return visFlerFeil(st.feil);
+  if (st.spill.status !== 'lobby') return visFlerFeil('Spillet har allerede startet, og det er ikke plass til flere.');
+  const navn = (() => { try { return localStorage.getItem('primi-navn') || ''; } catch { return ''; } })();
+  M = modellFor(st.spill.alleKommuner);
+  aapneArk(`
+    <div class="ark-topp"><h2>Invitasjon til PriMi</h2></div>
+    <p>${esc(st.spillere.find((s) => s.id === st.spill.vert)?.navn ?? 'Noen')} har invitert deg. ${esc(st.spill.tempoNavn)}.</p>
+    <p class="seksjon-tittel">Med så langt</p>
+    <ul>${st.spillere.map((s) => `<li>${esc(s.navn)}: ${esc(plassNavn(s.plass, st.spill.regjering))}</li>`).join('')}</ul>
+    <div class="skjema"><label for="mp-navn">Ditt navn</label><input id="mp-navn" maxlength="30" value="${esc(navn)}" autocomplete="nickname"></div>
+    <div class="skjema"><label for="mp-plass">Din plass</label><select id="mp-plass">${plassValg(st)}</select></div>
+    <button class="hoved" type="button" data-mp-bli-med="${esc(kode)}">Bli med</button>
+    <button class="sekundaer" type="button" data-forlat>Nei takk</button>`);
+}
+
+function plassValg(st, egen = null) {
+  const tatt = new Set(st.spillere.filter((s) => s.id !== egen).map((s) => s.plass.parti || 'k:' + s.plass.kommune));
+  const regj = st.spill.regjering;
+  const partier = st.plasser.partier.filter((p) => !tatt.has(p.id));
+  const kommuner = st.plasser.kommuner.filter((k) => !tatt.has('k:' + k.id)).sort((a, b) => b.profil - a.profil || a.navn.localeCompare(b.navn, 'nb'));
+  const meg = st.spillere.find((s) => s.id === egen)?.plass;
+  const sel = (p) => (meg && ((p.parti && p.parti === meg.parti) || (p.kommune && p.kommune === meg.kommune)) ? ' selected' : '');
+  return `<optgroup label="Stortinget">${partier.map((p) => `<option value="p:${p.id}"${sel({ parti: p.id })}>${esc(p.navn)}${p.id === regj ? ' (statsminister)' : ' (opposisjon)'}</option>`).join('')}</optgroup>
+    <optgroup label="Ordfører">${kommuner.map((k) => `<option value="k:${k.id}"${sel({ kommune: k.id })}>${esc(k.navn)}${k.fylke ? ` (${esc(k.fylke)})` : ''}</option>`).join('')}</optgroup>`;
+}
+const lesPlass = (v) => (v.startsWith('p:') ? { parti: v.slice(2) } : { kommune: v.slice(2) });
+
+function visLobby() {
+  const st = mp.st;
+  const vert = st.meg?.id === st.spill.vert;
+  const lenke = `${location.origin}${location.pathname}#spill=${mp.kode}`;
+  // Ikke tegn på nytt mens noen skriver eller velger i skjemaet.
+  if ($('#ark').open && document.activeElement?.id === 'mp-plass') return;
+  aapneArk(`
+    <div class="ark-topp"><h2>Lobby · ${esc(mp.kode)}</h2><button class="lukk" type="button" data-forlat aria-label="Forlat">×</button></div>
+    <p>${esc(st.spill.tempoNavn)}. ${st.spill.alleKommuner ? `Alle ${st.plasser.kommuner.length} kommuner er med.` : '13 kommuner er med.'}</p>
+    <p class="seksjon-tittel">Inviter flere</p>
+    <div class="lenkeboks"><code>${esc(lenke)}</code><button class="sekundaer" type="button" data-del="${esc(lenke)}">Del lenken</button></div>
+    <p class="seksjon-tittel">Spillere (${st.spillere.length})</p>
+    <ul class="spillerliste">${st.spillere.map((s) => `<li><b>${esc(s.navn)}</b>${s.id === st.spill.vert ? ' <small class="noyt">vert</small>' : ''}<span>${esc(plassNavn(s.plass, st.spill.regjering))}</span></li>`).join('')}</ul>
+    ${st.meg ? `<div class="skjema"><label for="mp-plass">Din plass</label><select id="mp-plass">${plassValg(st, st.meg.id)}</select></div>` : ''}
+    ${vert ? '<button class="hoved" type="button" data-mp-start>Start spillet</button><p class="noyt" style="font-size:13px">Ingen kan bli med etter at spillet har startet. Plasser uten spiller styres av datamaskinen.</p>'
+      : '<p class="noyt">Venter på at verten starter spillet …</p>'}`);
+}
+
+// ---------- Flerspiller: hendelser ----------
+
+async function flerKlikk(t) {
+  if (t.closest('[data-forlat]')) return forlatFlerspill();
+  const del = t.closest('[data-del]');
+  if (del) {
+    const url = del.dataset.del;
+    try { if (navigator.share) await navigator.share({ title: 'PriMi', text: 'Bli med i PriMi', url }); else { await navigator.clipboard.writeText(url); toast('Lenken er kopiert.'); } } catch { /* avbrutt */ }
+    return true;
+  }
+  if (t.closest('[data-mp-ny]')) return visNyttFlerspill(), true;
+  const aapne = t.closest('[data-mp-aapne]');
+  if (aapne) return aapneFlerspill(aapne.dataset.mpAapne), true;
+  if (t.closest('[data-mp-opprett]')) {
+    const navn = $('#mp-navn').value.trim();
+    if (!navn) return toast('Skriv inn et navn.'), true;
+    try { localStorage.setItem('primi-navn', navn); } catch { /* privat modus */ }
+    const regjering = $('#mp-regj').value;
+    const r = await fler.opprett({ navn, tempo: $('#mp-tempo').value, regjering, plass: { parti: regjering }, alleKommuner: $('#mp-alle').checked });
+    if (r.feil) return toast(r.feil), true;
+    fler.huskSpill(r.kode, { token: r.token, navn });
+    return aapneFlerspill(r.kode), true;
+  }
+  const bli = t.closest('[data-mp-bli-med]');
+  if (bli) {
+    const kode = bli.dataset.mpBliMed, navn = $('#mp-navn').value.trim();
+    if (!navn) return toast('Skriv inn et navn.'), true;
+    try { localStorage.setItem('primi-navn', navn); } catch { /* privat modus */ }
+    const r = await fler.bliMed(kode, { navn, plass: lesPlass($('#mp-plass').value) });
+    if (r.feil) return toast(r.feil), true;
+    fler.huskSpill(kode, { token: r.token, navn });
+    return aapneFlerspill(kode), true;
+  }
+  if (t.closest('[data-mp-start]')) {
+    iKo(async () => {
+      const r = await fler.handling(mp.kode, mp.token, 'start', { fra: 0 });
+      if (r.feil) return toast(r.feil);
+      brukStatus(r.status);
+    });
+    return true;
+  }
+  return false;
 }
 
 start();

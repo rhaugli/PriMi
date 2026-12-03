@@ -64,10 +64,10 @@ export function kompiler(kart, kal, innhold) {
   const saker = Object.fromEntries(innhold.saker.map((s) => [s.id, s.sjanse && !s.tilfeldig ? { ...s, tilfeldig: true, vekt: s.vekt ?? s.sjanse * 10 } : s]));
   // Kommunene. Hver sakmal blir én sak per kommune, med kommunens navn, prosjekt og beløp fylt inn.
   const kdata = innhold.kommuner || { kommuner: [], saker: [] };
-  const kommuner = kdata.kommuner;
+  const kommuner = ekteKommuner(kdata, innhold.kommunerAlle, innhold.alleKommuner);
   const sumVekt = kommuner.reduce((s, k) => s + kommuneVekt(k), 0);
   for (const mal of kdata.saker || []) {
-    for (const k of kommuner) {
+    for (const k of kommuner.filter((q) => q.profil)) {
       if (mal.filter?.distrikt !== undefined && k.distrikt < mal.filter.distrikt) continue;
       const tall = { mrd: k.prosjekt.mrd, halv: k.prosjekt.mrd / 2, krise: Math.round((0.05 + k.innbyggere / 1000 * 1.5) * 100) / 100 };
       let t = JSON.stringify(mal).replaceAll('{kommune}', k.navn).replaceAll('{prosjekt}', k.prosjekt.tekst);
@@ -81,7 +81,43 @@ export function kompiler(kart, kal, innhold) {
     }
   }
   const kommuneMap = Object.fromEntries(kommuner.map((k) => [k.id, k]));
-  return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null, kommuner, kommuneMap, kdata, sumVekt };
+  return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null, kommuner, kommuneMap, kdata, sumVekt,
+    alleKommuner: !!innhold.alleKommuner, ssb: innhold.kommunerAlle ? { kilde: innhold.kommunerAlle.kilde, aar: innhold.kommunerAlle.aar, landet: innhold.kommunerAlle.landet } : null };
+}
+
+// Kommunene får ekte tall fra SSB (innhold/kommuner-alle.json, laget av verktoy/hent-kommuner.mjs):
+// folketall, skattegrunnlag, eldreandel, sentralitet, eiendomsskatt og regnskapet.
+// «basis» er hvor sunn økonomien er i regnskapet: driftsresultat, fond og gjeld. Den trekker hele spillet.
+// Profilkommunene (de 13 i kommuner.json) har ordfører, prosjekt og egne saker. Med alleKommuner er
+// resten av landet med også, med oppdiktede ordførere og uten egne saker.
+const KOMMUNE_PARTI = ['ap', 'h', 'sp', 'frp', 'ap', 'h', 'krf', 'sp', 'ap', 'sv', 'v', 'r', 'mdg', 'ap', 'sp', 'h'];
+function ekteKommuner(kdata, alle, medAlle) {
+  const profil = kdata.kommuner.map((k) => ({ ...k, profil: true }));
+  if (!alle) return profil;
+  const fraSsb = (r) => {
+    const perInnb = r.eiendomsskattMill / r.innbyggere * 1000; // kr per innbygger
+    return {
+      knr: r.knr, innbyggere: r.innbyggere, skatt: r.skatt, eldre: r.eldre, distrikt: r.distrikt, fylke: r.fylke,
+      eiendomsskatt: klem(Math.round(Math.max(r.eiendomsskattBolig || 0, perInnb / 1500)), 0, 7),
+      basis: Math.round(klem(0.12 * (r.nettoDriftsresultat - 2.3) + 0.015 * (r.disposisjonsfond - 11.7) - 0.002 * (r.lanegjeldPerInnb / 1000 - 108), -1, 1) * 100) / 100,
+      ssb: r,
+    };
+  };
+  const brukt = new Set();
+  for (const k of profil) {
+    const r = alle.kommuner.find((q) => q.navn === k.navn);
+    if (r) { Object.assign(k, fraSsb(r)); brukt.add(r.knr); }
+  }
+  if (!medAlle) return profil;
+  const NB = kdata.navnebank;
+  const resten = alle.kommuner.filter((r) => !brukt.has(r.knr)).map((r) => {
+    const h = [...r.knr].reduce((a, c) => a * 31 + c.charCodeAt(0), 7);
+    const parti = r.distrikt >= 0.8 && h % 3 === 0 ? 'sp' : KOMMUNE_PARTI[h % KOMMUNE_PARTI.length];
+    const naering = r.distrikt <= 0.2 ? 'tjenester' : r.distrikt >= 0.8 ? (h % 2 ? 'landbruk' : 'fiske') : 'industri';
+    return { id: 'k' + r.knr, navn: r.navn, naering, profil: false, ...fraSsb(r),
+      ordforer: { navn: `${NB.fornavn[h % NB.fornavn.length]} ${NB.etternavn[(h >> 4) % NB.etternavn.length]}`, parti } };
+  });
+  return [...profil, ...resten].sort((a, b) => b.innbyggere - a.innbyggere);
 }
 
 // ---------- Visning: indeks -> ekte enheter ----------
@@ -128,6 +164,7 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     reformForslag: {}, reformAvtaler: [], budsjettAvtaler: [], reformer: 0, nyheter: [],
     trekk: [],
     kommuner: nyeKommuner(M), ks: { aar: -1 }, velgere: {}, utspill: {}, mennesker,
+    alleKommuner: !!M.alleKommuner, stemmer: {}, krav: {}, forslag: null, mistillit: null, mistillitSist: {}, regjering: null, seter: null, skifter: [],
   };
   for (const [id, e] of Object.entries(k.eksterne)) S.x[M.idx[id]] = e.start || 0;
   const pris0 = k.penger.kraft.startPris;
@@ -209,7 +246,7 @@ export function utfor(M, S, tr) {
 }
 
 // Hvem som kan gjøre hva. Trekk uten «av» er statsministerens (enspiller).
-const ROLLE = { eiendomsskatt: 'ordforer', kommuneKrav: 'ordforer', utspill: 'opposisjon' };
+const ROLLE = { eiendomsskatt: 'ordforer', kommuneKrav: 'ordforer', utspill: 'opposisjon', stem: 'opposisjon', krav: 'opposisjon', mistillit: 'opposisjon' };
 
 function utforTrekk(M, S, tr, meldinger = S.nyheter) {
   if (S.ferdig) return { feil: 'Perioden er over.' };
@@ -294,18 +331,67 @@ function utforTrekk(M, S, tr, meldinger = S.nyheter) {
       puls(M, S, 'mediestorm', 0.05, 1, 0, `Utspill fra ${p.kort}`);
       return null;
     }
+    case 'stem': {
+      if (!['ja', 'nei', 'avstar'].includes(tr.stemme)) return { feil: 'Ugyldig stemme.' };
+      const apen = { budsjett: erBudsjettKvartal(M, S), reform: !!S.forslag, mistillit: !!S.mistillit }[tr.sak];
+      if (!apen) return { feil: 'Det er ingen slik avstemning nå.' };
+      (S.stemmer[tr.parti] ||= {})[tr.sak] = tr.stemme;
+      return null;
+    }
+    case 'krav': {
+      if ([...(S.budsjettAvtaler || []), ...(S.reformAvtaler || []), ...(S.forslag?.avtaler || [])].includes(tr.parti)) return { feil: 'Dere har allerede en avtale med regjeringen.' };
+      if (tr.spak === null) { delete S.krav[tr.parti]; return null; }
+      const s = M.spakMap[tr.spak], d = +tr.d;
+      if (!s || s.gruppe === 'Reform' || !Number.isFinite(d) || d === 0 || Math.abs(d) > 1.5 * s.indeksPer) return { feil: 'Ugyldig krav.' };
+      const steg = Math.round(d / s.steg) * s.steg;
+      if (!steg) return { feil: 'Ugyldig krav.' };
+      S.krav[tr.parti] = { tekst: kravTekst(s, steg), spak: { [s.id]: steg } };
+      return null;
+    }
+    case 'mistillit': {
+      if (S.mistillit) return { feil: 'Et mistillitsforslag er allerede fremmet.' };
+      if (S.kvartal - (S.mistillitSist[tr.parti] ?? -9) < 4) return { feil: 'Partiet har fremmet mistillit for under et år siden.' };
+      const p = M.ting.partier.find((q) => q.id === tr.parti);
+      S.mistillit = { parti: tr.parti, kvartal: S.kvartal };
+      puls(M, S, 'mediestorm', 0.3, 1, 0, `Mistillitsforslag fra ${p.kort}`);
+      meldinger.push(`${p.kort} fremmer mistillitsforslag mot regjeringen`);
+      return null;
+    }
     default: return { feil: 'Ukjent trekk.' };
   }
 }
 
+// «Helsebudsjett: +4 mrd. kr/år»
+export function kravTekst(s, d) {
+  const tall = Math.abs(d).toLocaleString('nb-NO', { maximumFractionDigits: 2 });
+  return `${s.navn}: ${d > 0 ? '+' : '−'}${tall} ${s.enhet.replace(/ endring$/, '')}`;
+}
+
+// Er det andre mennesker i Stortinget enn statsministeren? Da stemmes det når kvartalet er over,
+// så opposisjonen rekker å bestemme seg.
+export function utsattAvstemning(M, S) {
+  const regj = regjeringsParti(M, S).id;
+  return Object.keys(S.mennesker?.partier || {}).some((id) => id !== regj);
+}
+
 // Spill av et helt spill fra frø, parti og trekk. Gir samme tilstand som originalen.
-export function spillAv(M, { seed, parti, mennesker = null }, trekk) {
+// hopp: hopp over trekk som ikke går lenger (multiplayer etter en ny versjon av motoren), i stedet for å stoppe.
+export function spillAv(M, { seed, parti, mennesker = null }, trekk, { hopp = false } = {}) {
   const S = nyttSpill(M, { seed, parti, mennesker });
   trekk.forEach((tr, i) => {
     const r = utfor(M, S, tr);
-    if (r?.feil) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
+    if (r?.feil && !hopp) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
   });
   return S;
+}
+
+// Et lite fingeravtrykk av tilstanden. Server og nettleser sammenligner det for å oppdage at de er uenige
+// (for eksempel fordi nettleseren har en gammel versjon av spillet).
+export function fingeravtrykk(S) {
+  const t = JSON.stringify([S.kvartal, S.kapital, S.x, S.penger.fond, S.penger.gjeld, S.ko, S.regjering]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
 }
 
 // ---------- Kvartalet simuleres ----------
@@ -331,8 +417,19 @@ export function simuler(M, S) {
     hendelser.push(`Du tok ${over} sak${over > 1 ? 'er' : ''} for mye. Netter på kontoret, og partnerne fikk høre om vedtakene i nyhetene.`);
   }
 
+  // 1b. Avstemninger som har ventet på opposisjonen: mistillit først, så reformforslaget.
+  const mistillit = S.mistillit ? mistillitAvstemning(M, S, overskrifter, hendelser) : null;
+  let reform = null;
+  if (S.forslag) {
+    const f = S.forslag;
+    S.forslag = null;
+    const r = reformAvstemning(M, S, f.endringer, f.avtaler, f.tekst, overskrifter, 'reform');
+    reform = { tekst: f.tekst, vedtatt: r.vedtas, ja: r.ja, nei: r.nei };
+  }
+
   // 2. Budsjettvedtak i Stortinget.
   const budsjett = erBudsjettKvartal(M, S) ? budsjettVedtak(M, S, overskrifter, hendelser) : null;
+  S.stemmer = {};
 
   // 3. Samfunnet reagerer.
   const P = pulsVektor(M, S);
@@ -369,6 +466,8 @@ export function simuler(M, S) {
     notat: rådgiverNotat(M, S, regnskap, fraVis, tilVis),
     pafyll,
     budsjett,
+    mistillit,
+    reform,
   };
   S.logg.push(rapport);
   S.sisteVis = tilVis;
@@ -623,7 +722,7 @@ function budsjettVedtak(M, S, overskrifter, hendelser) {
   const avt = S.budsjettAvtaler || [];
   S.budsjettAvtaler = [];
   if (!Object.keys(e).length) return null;
-  const r = stemmer(M, S, e, avt, false);
+  const r = stemmer(M, S, e, avt, false, 'budsjett');
   const endringer = Object.entries(e).map(([id, d]) => {
     const s = M.spakMap[id];
     const mrdAar = s.konto === 'oljepenger' ? d / 100 * S.penger.fond : d * (s.perEnhet || 0) * (s.konto === 'utgift' ? -1 : 1);
@@ -650,22 +749,30 @@ function budsjettVedtak(M, S, overskrifter, hendelser) {
 // ---------- Stortinget ----------
 
 // Partiene med seter. Spillerens parti bytter seter med det største partiet og danner regjering.
+// Etter et regjeringsskifte (mistillit) står setene som de var, og S.regjering sier hvem som styrer.
+// Partienes krav kan endres av en spiller (trekket «krav»).
 export function partier(M, S) {
-  const liste = M.ting.partier.map((p) => ({ ...p }));
-  const meg = liste.find((p) => p.navn === S.parti) || liste[0];
-  const storst = liste.reduce((a, b) => (b.seter > a.seter ? b : a));
-  [meg.seter, storst.seter] = [storst.seter, meg.seter];
-  meg.regjering = true;
+  const liste = M.ting.partier.map((p) => ({ ...p, onske: S.krav?.[p.id] || p.onske }));
+  if (S.regjering) {
+    for (const p of liste) { p.seter = S.seter[p.id]; if (p.id === S.regjering) p.regjering = true; }
+  } else {
+    const meg = liste.find((p) => p.navn === S.parti) || liste[0];
+    const storst = liste.reduce((a, b) => (b.seter > a.seter ? b : a));
+    [meg.seter, storst.seter] = [storst.seter, meg.seter];
+    meg.regjering = true;
+  }
   return liste.sort((a, b) => b.seter - a.seter);
 }
 
 // Hvordan stemmer partiene over et sett endringer? endringer = { spakId: endring }.
 // medAvtaler: legg avtalepartienes krav inn i forslaget (reformer). For budsjettet ligger de allerede i spakene.
-export function stemmer(M, S, endringer, avtaler = [], medAvtaler = true) {
+// sak: «budsjett» eller «reform». Partier som styres av en spiller og har stemt selv, følger sin egen stemme.
+export function stemmer(M, S, endringer, avtaler = [], medAvtaler = true, sak = null) {
   const T = M.ting;
   const alle = { ...endringer };
+  const onske = (id) => partier(M, S).find((p) => p.id === id).onske;
   if (medAvtaler) for (const id of avtaler) {
-    for (const [s, d] of Object.entries(T.partier.find((p) => p.id === id).onske.spak)) alle[s] = (alle[s] || 0) + d;
+    for (const [s, d] of Object.entries(onske(id).spak)) alle[s] = (alle[s] || 0) + d;
   }
   const bias = T.opposisjonsTrekk + (vis(M, S, 'oppslutning') - 27) / 25 + 0.3 * S.x[M.idx.koalisjon];
   const liste = partier(M, S).map((p) => {
@@ -682,6 +789,8 @@ export function stemmer(M, S, endringer, avtaler = [], medAvtaler = true) {
     }
     const avtale = avtaler.includes(p.id);
     if (avtale) s += T.avtaleBonus;
+    const egen = sak && S.stemmer?.[p.id]?.[sak];
+    if (egen) return { ...p, s, stemme: egen, grunn, avtale, egen: true };
     return { ...p, s, stemme: s >= T.terskel ? 'ja' : s <= -T.terskel ? 'nei' : 'avstar', grunn, avtale };
   });
   const sum = (k) => liste.filter((p) => p.stemme === k).reduce((a, p) => a + p.seter, 0);
@@ -711,7 +820,7 @@ export function budsjettAvtale(M, S, partiId) {
   const i = S.budsjettAvtaler.indexOf(partiId);
   if (i < 0 && S.kapital - koSummer(M, S).kapital < 1) return 'Ikke nok politisk kapital.';
   const f = i < 0 ? 1 : -1;
-  for (const [id, d] of Object.entries(M.ting.partier.find((p) => p.id === partiId).onske.spak)) {
+  for (const [id, d] of Object.entries(partier(M, S).find((p) => p.id === partiId).onske.spak)) {
     const s = M.spakMap[id];
     S.spaker[id] = klem(S.spaker[id] + f * d, s.min, s.max);
   }
@@ -721,21 +830,35 @@ export function budsjettAvtale(M, S, partiId) {
 
 export function reformKost(S) { return 1 + (S.reformAvtaler?.length || 0); }
 
-// Legg reformforslaget frem for Stortinget. Avstemningen skjer med en gang.
+// Legg reformforslaget frem for Stortinget. I enspiller stemmes det med en gang. Sitter det andre
+// spillere i Stortinget, stemmes det når kvartalet er over, så de rekker å bestemme seg.
 export function leggFrem(M, S) {
   const e = reformEndringer(M, S);
   if (!Object.keys(e).length) return { feil: 'Forslaget endrer ingenting ennå.' };
+  if (S.forslag) return { feil: 'Et forslag venter allerede på avstemning.' };
   const sum = koSummer(M, S);
   const kost = reformKost(S);
   if (S.kapital - sum.kapital < kost) return { feil: `Du trenger ${kost} politisk kapital.` };
   if (sum.kalender + 1 > M.kal.kalender.plasser + M.kal.kalender.maksOverbooking) return { feil: 'Kalenderen er sprengt.' };
-  const r = stemmer(M, S, e, S.reformAvtaler);
   S.kapital -= kost;
   S.reformer = (S.reformer || 0) + 1;
   const tekst = Object.entries(e).map(([id, d]) => {
     const s = M.spakMap[id];
     return `${s.navn}: ${s.trinn[S.spaker[id] + d].toLowerCase()}`;
   }).join(', ');
+  const avtaler = S.reformAvtaler;
+  S.reformForslag = {};
+  S.reformAvtaler = [];
+  if (utsattAvstemning(M, S)) {
+    S.forslag = { endringer: e, avtaler, tekst };
+    S.nyheter.push(`Regjeringen legger frem: ${tekst}`);
+    return { utsatt: true, tekst };
+  }
+  return reformAvstemning(M, S, e, avtaler, tekst, S.nyheter);
+}
+
+function reformAvstemning(M, S, e, avtaler, tekst, meldinger, sak = null) {
+  const r = stemmer(M, S, e, avtaler, true, sak);
   if (r.vedtas) {
     for (const [id, d] of Object.entries(r.endringer)) {
       const s = M.spakMap[id];
@@ -743,17 +866,80 @@ export function leggFrem(M, S) {
       S.spakerVedtatt[id] = klem(S.spakerVedtatt[id] + d, s.min, s.max);
     }
     puls(M, S, 'tillit', 0.05, 2, 0, 'Reform vedtatt i Stortinget');
-    S.nyheter.push(`Stortinget sa ja (${r.ja} mot ${r.nei}): ${tekst}`);
+    meldinger.push(`Stortinget sa ja (${r.ja} mot ${r.nei}): ${tekst}`);
   } else {
     puls(M, S, 'mediestorm', 0.4, 1, 0, 'Nederlag i Stortinget');
     puls(M, S, 'tillit', -0.1, 2, 0, 'Nederlag i Stortinget');
     puls(M, S, 'partiro', 0.15, 2, 0, 'Nederlag i Stortinget');
-    S.nyheter.push(`Nederlag i Stortinget (${r.ja} mot ${r.nei}): ${tekst} falt`);
+    meldinger.push(`Nederlag i Stortinget (${r.ja} mot ${r.nei}): ${tekst} falt`);
   }
   r.tekst = tekst;
-  S.reformForslag = {};
-  S.reformAvtaler = [];
   return r;
+}
+
+// ---------- Mistillit og regjeringsskifte ----------
+// Et opposisjonsparti kan fremme mistillit. Det stemmes over når kvartalet er over. Partier uten spiller
+// stemmer for når regjeringen er upopulær og mediestormen raser, men ikke hvis de nettopp har fått en avtale.
+// Hvordan partiene ville stemt over mistillit fremmet av «parti» nå. Brukes også som prognose i grensesnittet.
+export function mistillitStemmer(M, S, parti) {
+  const m = { parti };
+  const opp = vis(M, S, 'oppslutning');
+  const storm = S.x[M.idx.mediestorm];
+  const kjopt = [...(S.budsjettAvtaler || []), ...(S.reformAvtaler || [])];
+  const liste = partier(M, S).map((p) => {
+    if (p.regjering) return { ...p, stemme: 'nei' };
+    const egen = S.stemmer?.[p.id]?.mistillit;
+    if (egen) return { ...p, stemme: egen, egen: true };
+    const s = -1.5 + (27 - opp) / 6 + 0.4 * storm + 0.3 * (p.protest || 0) + (p.id === m.parti ? 9 : 0) - (kjopt.includes(p.id) ? 2 : 0);
+    return { ...p, stemme: s > 0 ? 'ja' : 'nei' };
+  });
+  const sum = (k) => liste.filter((p) => p.stemme === k).reduce((a, p) => a + p.seter, 0);
+  const ja = sum('ja'), nei = sum('nei');
+  return { parti, ja, nei, falt: ja > M.ting.seter / 2,
+    partier: liste.map((p) => ({ id: p.id, kort: p.kort, navn: p.navn, farge: p.farge, seter: p.seter, stemme: p.stemme, egen: !!p.egen })) };
+}
+
+function mistillitAvstemning(M, S, overskrifter, hendelser) {
+  const m = S.mistillit;
+  const r = mistillitStemmer(M, S, m.parti);
+  S.mistillit = null;
+  S.mistillitSist[m.parti] = S.kvartal;
+  const liste = r.partier, { ja, nei } = r;
+  const fremmer = liste.find((p) => p.id === m.parti);
+  if (r.falt) {
+    // Det største partiet som stemte for, danner regjering.
+    r.ny = liste.filter((p) => p.stemme === 'ja').sort((a, b) => b.seter - a.seter || (b.id === m.parti) - (a.id === m.parti))[0].id;
+    regjeringsskifte(M, S, r.ny, overskrifter, hendelser, `mistillitsforslaget fra ${fremmer.kort}`);
+  } else {
+    S.velgere[m.parti] = (S.velgere[m.parti] || 0) - 0.1;
+    puls(M, S, 'tillit', 0.05, 2, 0, 'Regjeringen overlevde mistillit');
+    overskrifter.unshift(`Regjeringen overlevde mistilliten fra ${fremmer.kort} (${ja} mot ${nei})`);
+  }
+  return r;
+}
+
+// Regjeringen byttes uten valg. Det nye regjeringspartiet overtar staten som den er: gjeld, fond, saker og
+// vedtatt budsjett. Det som lå på bordet (budsjettforslag, avtaler, reformforslag), faller.
+export function regjeringsskifte(M, S, nyId, overskrifter, hendelser, grunn) {
+  const liste = maling(M, S);
+  const gammel = liste.find((p) => p.regjering), ny = liste.find((p) => p.id === nyId);
+  S.seter = Object.fromEntries(liste.map((p) => [p.id, p.seter]));
+  S.regjering = nyId;
+  S.parti = ny.navn;
+  // Regjeringens oppslutning blir det nye partiets. Det gamle partiet tar med seg velgerne sine i opposisjon.
+  const v = M.visningMap.oppslutning;
+  S.base.oppslutning = (S.base.oppslutning ?? v.base) + ny.andel - gammel.andel;
+  delete S.velgere[nyId];
+  const resten = liste.filter((p) => p.id !== nyId && p.id !== gammel.id).reduce((a, p) => a + p.seter * Math.exp(S.velgere[p.id] || 0), 0);
+  const w = gammel.andel * resten / Math.max(1, 100 - ny.andel - gammel.andel);
+  S.velgere[gammel.id] = Math.log(Math.max(1e-6, w) / gammel.seter);
+  S.spaker = { ...S.spakerVedtatt };
+  S.budsjettAvtaler = []; S.reformForslag = {}; S.reformAvtaler = []; S.forslag = null; S.ko = [];
+  delete S.krav[nyId];
+  S.kapital = M.kal.kapital.start;
+  S.skifter.push({ kvartal: S.kvartal, fra: gammel.id, til: nyId, grunn });
+  overskrifter.unshift(`REGJERINGEN ER FELT: ${ny.navn} danner ny regjering`);
+  hendelser.push(`${gammel.navn} går i opposisjon etter ${grunn}. ${ny.navn} overtar staten som den er.`);
 }
 
 // Eldre lagrede spill mangler nye felt. Fyll dem inn.
@@ -770,6 +956,8 @@ export function migrer(M, S) {
   if (S.trekk === undefined) S.trekk = null;
   if (S.vrng === undefined) S.vrng = (S.seed ^ 0x9e3779b9 ^ S.kvartal) >>> 0;
   S.kommuner ||= nyeKommuner(M); S.ks ||= { aar: -1 }; S.velgere ||= {}; S.utspill ||= {};
+  S.stemmer ||= {}; S.krav ||= {}; S.forslag ??= null; S.mistillit ??= null; S.mistillitSist ||= {};
+  S.regjering ??= null; S.seter ??= null; S.skifter ||= [];
   return S;
 }
 
@@ -875,7 +1063,7 @@ export function erKsKvartal(M, S) { return M.kommuner.length > 0 && S.kvartal % 
 
 function nyeKommuner(M) {
   return Object.fromEntries(M.kommuner.map((k) => [k.id, {
-    okonomi: 0, tjenester: 0, misnoye: 0, eiendomsskatt: k.eiendomsskatt, tilskudd: 0, robek: false, endret: -9,
+    okonomi: k.basis || 0, tjenester: 0.5 * (k.basis || 0), misnoye: 0, eiendomsskatt: k.eiendomsskatt, tilskudd: 0, robek: false, endret: -9,
     ordforer: k.ordforer.navn, parti: k.ordforer.parti,
   }]));
 }
@@ -899,12 +1087,14 @@ function kommuneSteg(M, S, overskrifter, hendelser) {
   const nasj = x('kommuneokonomi');
   const reform = S.spaker.spak_kommunereform - M.spakMap.spak_kommunereform.standard;
   const landbruk = S.spaker.spak_landbruk - M.spakMap.spak_landbruk.standard;
-  let mis = 0;
+  let mis = 0, nyeRobek = 0;
+  // Bare profilkommunene og kommuner med spiller får egne overskrifter. Resten telles.
+  const synlig = (k) => k.profil || S.mennesker?.kommuner?.[k.id];
   for (const k of M.kommuner) {
     const st = S.kommuner[k.id];
     const sjokk = { olje: 0.3 * x('oljepris'), industri: 0.3 * x('konjunktur'), turisme: 0.2 * x('konjunktur'), kunnskap: 0.1 * x('konjunktur'), landbruk: 0.15 * landbruk }[k.naering] || 0;
     const lokal = 0.4 * (k.skatt - 1) * x('konjunktur') - 0.6 * (k.eldre - 1) * x('aldring') - 0.4 * k.distrikt * x('sentralisering')
-      + sjokk + 0.12 * (st.eiendomsskatt - k.eiendomsskatt) + st.tilskudd;
+      + sjokk + 0.12 * (st.eiendomsskatt - k.eiendomsskatt) + st.tilskudd + 0.6 * (k.basis || 0);
     st.tilskudd *= 0.7;
     st.okonomi = klem(st.okonomi + 0.35 * (nasj + lokal - st.okonomi), -3, 3);
     st.tjenester = klem(st.tjenester + 0.25 * (st.okonomi - st.tjenester), -3, 3);
@@ -914,13 +1104,19 @@ function kommuneSteg(M, S, overskrifter, hendelser) {
     if (!S.mennesker?.kommuner?.[k.id]) for (const tr of ordforerValg(M, S, k)) utforTrekk(M, S, tr, hendelser);
     if (!st.robek && st.okonomi < -1.2) {
       st.robek = true;
-      overskrifter.push(`${k.navn} havner på ROBEK-lista`);
-      puls(M, S, 'mediestorm', 0.1, 1, 0, `${k.navn} på ROBEK-lista`);
+      if (synlig(k)) {
+        overskrifter.push(`${k.navn} havner på ROBEK-lista`);
+        puls(M, S, 'mediestorm', 0.1, 1, 0, `${k.navn} på ROBEK-lista`);
+      } else nyeRobek++;
     } else if (st.robek && st.okonomi > -0.6) {
       st.robek = false;
-      hendelser.push(`${k.navn} er ute av ROBEK-lista.`);
+      if (synlig(k)) hendelser.push(`${k.navn} er ute av ROBEK-lista.`);
     }
     mis += st.misnoye * kommuneVekt(k) / M.sumVekt;
+  }
+  if (nyeRobek) {
+    hendelser.push(`${nyeRobek} kommune${nyeRobek > 1 ? 'r' : ''} til havnet på ROBEK-lista.`);
+    puls(M, S, 'mediestorm', Math.min(0.3, 0.02 * nyeRobek), 1, 0, 'Flere kommuner på ROBEK-lista');
   }
   if (Math.abs(mis) > 0.05) puls(M, S, 'protestparti', 0.08 * mis, 1, 0, 'Misnøye i kommunene');
   if (S.kvartal === M.kdata.kommunevalgKvartal) kommunevalg(M, S, overskrifter, hendelser);
@@ -959,12 +1155,19 @@ function kommunevalg(M, S, overskrifter, hendelser) {
       nytt = regj;
       vunnet++;
     }
+    if (nytt && S.mennesker?.kommuner?.[k.id]) {
+      // En ordfører med spiller kastes ikke ut av spillet, men taper æren. Ingen andre ville ha jobben.
+      st.tapteValg = S.kvartal;
+      st.misnoye *= 0.5;
+      hendelser.push(`Ordføreren i ${k.navn} tapte kommunevalget, men ingen andre ville ha jobben. Ordføreren fortsetter som fungerende.`);
+      continue;
+    }
     if (nytt) {
       const h = [...k.id].reduce((s, c) => s + c.charCodeAt(0), S.kvartal);
       st.parti = nytt.id;
       st.ordforer = `${NB.fornavn[h % NB.fornavn.length]} ${NB.etternavn[(h * 7) % NB.etternavn.length]}`;
       st.misnoye *= 0.3;
-      hendelser.push(`Kommunevalget i ${k.navn}: ${st.ordforer} (${nytt.kort}) er ny ordfører.`);
+      if (k.profil || S.mennesker?.kommuner?.[k.id]) hendelser.push(`Kommunevalget i ${k.navn}: ${st.ordforer} (${nytt.kort}) er ny ordfører.`);
     }
   }
   overskrifter.unshift(tapt > vunnet ? `Kommunevalget: ${regj.kort} mistet ${tapt} ordfører${tapt > 1 ? 'e' : ''}` :

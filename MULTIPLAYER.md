@@ -1,6 +1,6 @@
 # PriMi – multiplayer
 
-Status: **motoren er klar for flere spillere: roller, frister, autopilot og avspilling er på plass. Serveren er ikke bygget.** Kommunene, KS-forhandlingene, kommunevalget og oppslutningen per parti kan allerede spilles mot datamaskinen.
+Status (v0.4): **flerspiller virker.** Opprett et spill under «Spill med andre», del lenken, velg plass i lobbyen og start. Serveren holder fasiten, og hver nettleser bygger samme tilstand fra frø og trekk.
 
 ## Beslutninger (2026-12-03)
 
@@ -23,6 +23,12 @@ Status: **motoren er klar for flere spillere: roller, frister, autopilot og avsp
 | **Kommunevalg** midt i perioden | `kommunevalg()` | Ordførere skifter parti etter misnøye og regjeringens popularitet |
 | **Kommunesaker** i innboksen (krisebrev, prosjekter, eiendomsskatt-opprør, tvangssammenslåing) | sakmaler i `kommuner.json` | Én sak per mal og kommune, 45 i alt |
 | **Samme marked for alle** | egen tilfeldighet for verdensmarkedene | Fondet ender likt for alle strategier med samme frø |
+| **Server, lobby og invitasjoner** | `server/`, `web/flerspiller.js` | `verktoy/server-test.mjs`: et helt spill med falsk klokke, juks som avvises, og omstart |
+| **Opposisjonen stemmer selv** over budsjett, reformer og mistillit | trekk `stem` | Partier uten egen stemme følger formelen (partisekretæren) |
+| **Partienes pris for støtte** | trekk `krav` | Låses mens partiet har en avtale med regjeringen |
+| **Mistillit og regjeringsskifte** uten valg | trekk `mistillit`, `regjeringsskifte()` | `verktoy/opposisjon-test.mjs`: FrP feller Ap og vinner valget |
+| **Avstemning når kvartalet er over** når andre spillere sitter i Stortinget | `leggFrem` legger forslaget i `S.forslag` | Enspiller stemmer fortsatt med en gang |
+| **Alle 357 kommuner** med ekte tall fra SSB | `innhold/kommuner-alle.json` | Kan velges i lobbyen og ved nytt enspillerspill |
 
 ## Tidsmodellen
 
@@ -53,12 +59,12 @@ Alt som finnes i enspiller. Vinner ved gjenvalg og godt ettermæle.
 
 ### Opposisjonsledere (opptil 8, ett per parti)
 - **Utspill** (ett per kvartal): et tema (marked, klima, distrikt, orden). Treffer best på partiets hjertesak. Gir partiet velgere og regjeringen litt dårlig presse.
-- **Stemmer selv** over budsjett og reformer i stedet for formelen. *(neste steg)*
-- **Setter prisen** for støtte: partiets krav i budsjettforhandlingene kan endres hvert kvartal. *(neste steg)*
-- **Mistillitsforslag**: koster mye, krever flertall. Faller regjeringen, blir det regjeringsskifte uten valg. *(neste steg)*
+- **Stemmer selv** over budsjett, reformforslag og mistillit, i måned 2 og 3. Stemmer partiet ikke, stemmer partisekretæren etter partiets syn.
+- **Setter prisen** for støtte: hvilken budsjettpost partiet krever, og hvor mye (opptil halvannen indeksenhet). Regjeringen kjøper stemmen med en avtale.
+- **Mistillitsforslag** (måned 1 og 2, ett per år): stemmes over når kvartalet er over. Over 84 stemmer feller regjeringen. Det største partiet som stemte for, danner ny regjering og overtar staten som den er. Spilleren som leder det partiet, blir statsminister. Slår forslaget feil, taper partiet velgere. Partier uten spiller stemmer for når regjeringen er upopulær og mediestormen raser, men ikke hvis de nettopp har fått en avtale.
 - Vinner ved å bli største parti og danne regjering, eller ved å få mest makt i Stortinget (vippeposisjon gir poeng).
 
-### Ordførere (én per kommune, i dag 13, kan bli 356)
+### Ordførere (én per kommune, 13 eller alle 357)
 - **Eiendomsskatt** 0–7 promille. Penger til kommunen, sinne hos huseierne.
 - **KS-krav**: hvor mye kommunen krever i vårens forhandlinger. Krever du for mye, faller avtalen, og alle taper.
 - **Lobbyisme** *(neste steg)*: send en sak rett i statsministerens innboks. Det koster ordførerens egen kapital.
@@ -84,32 +90,36 @@ Alt som finnes i enspiller. Vinner ved gjenvalg og godt ettermæle.
 - **Tilbake til landet:** Misnøye i kommunene gir protestvelgere, og eiendomsskatt gir høyere boutgifter. Bytter ordførerne parti, flytter det velgere.
 - **KS-forhandlingene:** Hver kommune har et krav som avhenger av økonomien, behovet og om ordføreren er fra regjeringspartiet. Tilbudet vedtas hvis kommuner med over halvparten av vekten (kvadratroten av folketallet) sier ja. Øremerking liker bare de som trenger akkurat det. Ignoreres KS, får kommunene null, og ordførerne raser.
 - **Kommunevalget** kommer to år før stortingsvalget. Ordførere fra regjeringspartiet kan tape når kommunen er misfornøyd og regjeringen upopulær. Det motsatte skjer når regjeringen står sterkt.
-- **Skalering til alle 356 kommuner:** datafila kan genereres fra SSB (folketall, skatteinngang, aldersfordeling, sentralitet). Kommuner uten spiller styres av kommunedirektøren. I et stort spill kan bare kommunene med spillere vises på kartet, mens resten slås sammen til «resten av landet».
+- **Alle 357 kommuner** (`innhold/kommuner-alle.json`, laget av `verktoy/hent-kommuner.mjs`): folketall 1.1.2026, andel over 67, sentralitet, KOSTRA-regnskap 2025 (driftsinntekter, frie inntekter, skatt, driftsresultat, disposisjonsfond, lånegjeld, sektorer) og eiendomsskatt. SSB publiserer ikke kommunebudsjettene, så regnskapet brukes. Driftsresultat, fond og gjeld gir hver kommune en «basis» som trekker økonomien hele spillet. De 13 profilkommunene har alltid ekte tall og egne saker. Resten får oppdiktede ordførere og vises bare ved søk. ROBEK og kommunevalg telles for dem i stedet for å få egne overskrifter.
+- En ordfører med spiller som taper kommunevalget, blir sittende som «fungerende». Ingen andre ville ha jobben.
 
-## Teknisk skisse for serveren
+## Serveren
 
 - **Serveren holder fasiten.** Klientene sender trekk med rolle. Serveren sjekker fase (`lovligNa`) og rolle (`utfor`) og lagrer trekket. Tilstanden kan alltid bygges på nytt fra frø og trekk, og et øyeblikksbilde per kvartal gjør det raskt.
-- **Liten Node-server** uten rammeverk, og **SQLite** med tabellene `spill`, `spillere` og `trekk`, i en egen container `primi-server`. nginx sender `/api/` videre dit. `motor.js` og `runde.js` brukes uendret.
+- **Liten Node-server** uten rammeverk, og **SQLite** (`node:sqlite`) med tabellene `spill`, `spillere` og `trekk`, i en egen container `primi-server`. nginx sender `/api/` videre dit. `motor.js` og `runde.js` brukes uendret.
+- **API:** `POST /api/spill` (opprett), `GET /api/spill/KODE?fra=N` (status og nye trekk), `POST …/bli-med`, `…/plass`, `…/start`, `…/trekk`, `…/klar`.
+- **Nettleseren** sender egne trekk og viser dem med en gang. Kommer andres trekk imellom, bygges tilstanden på nytt fra trekkene. Et fingeravtrykk av tilstanden avslører om nettleser og server er i utakt (for eksempel etter en ny versjon), og da lastes siden på nytt.
 - **Klokken:** serveren sjekker fristene hvert minutt (`skalVidere`). Ved frist kjører den autopiloten for dem som ikke er klare (`videre` gir listen) og simulerer når måned 3 er over.
-- **Utsnitt:** hver spiller får bare se det rollen ser (`utsnitt(S, rolle)`). Opposisjonen ser ikke statsministerens innboks. Ordføreren ser sin egen kommune i detalj og de andre grovt.
-- **Varsler:** web-push til mobilen når det er din tur, når fristen nærmer seg og når avisen er ute. E-post som reserve.
-- **Innlogging:** Cloudflare Access har allerede identifisert brukeren. Serveren leser e-posten fra Access-headeren og sjekker signaturen. Spillet trenger ingen egne passord. Invitasjon skjer med en lenke.
-- **Sikkerhet før serveren går på nett:**
-  - Brannmurregelen i README («Sikring») må være kjørt.
-  - Grense for hvor store og hvor hyppige forespørslene kan være.
-  - Bare trekk som kan valideres, ingen fritekst. Chat og meldinger mellom spillere kommer først når det finnes moderering, og vises alltid escapet.
-  - CSP-en (`connect-src 'self'`) tillater allerede `/api/`.
+- **Utsnitt** *(ikke bygget)*: i dag får alle hele tilstanden, fordi nettleseren regner selv. Opposisjonen ser ikke innboksen i grensesnittet, men en teknisk spiller kan lese den. Godt nok mellom venner.
+- **Varsler** *(ikke bygget)*: web-push til mobilen når det er din tur, når fristen nærmer seg og når avisen er ute.
+- **Innlogging:** Cloudflare Access slipper bare inn dem du har gitt tilgang. Inne i spillet kjennes spillerne igjen på et hemmelig token per spill, som nettleseren får når den blir med. Ingen passord. Invitasjon skjer med en lenke.
+- **Sikkerhet:**
+  - Servercontaineren sitter på et internt nett uten IP-adresse på verten. Den når verken internett, hjemmenettet eller verten, bare nginx (testet).
+  - Grense på størrelse (4 kB) og antall forespørsler (120 i minuttet, 10 nye spill i timen).
+  - Bare trekk som kan valideres. Rollen settes av serveren, aldri av nettleseren. Ingen fritekst utenom spillernavn.
+  - Brannmurregelen i README («Sikring») gjelder fortsatt nginx-containeren og bør kjøres før Cloudflare Access eventuelt fjernes.
 
 ## Rekkefølge videre
 
 1. ✅ Trekk, avspilling, roller, autopilot, rundeklokke, oppslutning per parti, kommuner, KS og kommunevalg.
-2. **Opposisjonen stemmer selv**: avstemninger over tid i stedet for med en gang, mistillit, partienes krav som trekk.
-3. **Regjeringsskifte uten å avslutte spillet**: perioden fortsetter med ny statsminister, og staten overtas som den er.
-4. **Server, lobby og invitasjoner**: opprett spill, velg tempo, del lenke, velg rolle.
-5. **Varmt sete**: flere roller på samme mobil, for å teste uten server.
-6. **Flere ordfører-trekk**: lobbyisme, allianser, sammenslåing og Årets kommune.
-7. **Alle 356 kommuner** fra SSB-data.
+2. ✅ **Opposisjonen stemmer selv**: avstemninger når kvartalet er over, mistillit og partienes krav som trekk.
+3. ✅ **Regjeringsskifte uten å avslutte spillet**: perioden fortsetter med ny statsminister, og staten overtas som den er.
+4. ✅ **Server, lobby og invitasjoner**: opprett spill, velg tempo, del lenke, velg plass.
+5. ✅ **Alle 357 kommuner** med ekte tall fra SSB.
+6. **Varsler** på mobilen (web-push) når fristen nærmer seg og avisen er ute.
+7. **Flere ordfører-trekk**: lobbyisme, allianser, sammenslåing og Årets kommune.
 8. **Ekstra roller**: redaktør, sentralbanksjef, KS-leder.
+9. **Bli med etter start**: i dag stenges lobbyen når spillet starter.
 
 ## Åpne spørsmål
 

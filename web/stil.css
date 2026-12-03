@@ -261,3 +261,30 @@ button.aarsak:hover { border-color: var(--blekk); }
 .vparti b { font-family: var(--f-mono); font-weight: 500; text-align: right; }
 .vparti .vbar { grid-column: 2 / -1; height: 4px; background: var(--flate-2); border-radius: 2px; overflow: hidden; }
 .vparti .vbar i { display: block; height: 100%; }
+
+/* ---------- Flerspiller ---------- */
+.skjema input { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--linje); background: var(--flate); color: var(--blekk); }
+.avkrysning { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 10px 0; }
+.avkrysning input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.rolle-kort { display: flex; flex-direction: column; gap: 4px; background: var(--flate); border: 1px solid var(--linje); border-left: 5px solid; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.rolle-kort b { font-family: var(--f-display); font-size: 20px; }
+.rolle-kort span { font-size: 14px; }
+.rolle-kort p { font-size: 13px; }
+.stemmeknapper { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 6px; }
+.stemmeknapper button { padding: 10px 0; border-radius: 8px; border: 1px solid var(--linje); background: var(--flate); font-weight: 600; cursor: pointer; }
+.stemmeknapper button.valgt.ja { background: var(--opp); border-color: var(--opp); color: #fff; }
+.stemmeknapper button.valgt.nei { background: var(--ned); border-color: var(--ned); color: #fff; }
+.stemmeknapper button.valgt.avstar { background: var(--dempet); border-color: var(--dempet); color: #fff; }
+.forslag.mistillit { border: 1px solid var(--ned); }
+.temaknapper { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0; }
+.knapper { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.lenkeboks { display: flex; gap: 8px; align-items: center; background: var(--flate-2); border-radius: 10px; padding: 8px 10px; margin: 6px 0 12px; }
+.lenkeboks code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-mono); font-size: 12px; }
+.spillerliste { list-style: none; padding: 0; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.spillerliste li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; background: var(--flate); border: 1px solid var(--linje); border-radius: 8px; padding: 8px 10px; }
+.spillerliste li span { color: var(--dempet); font-size: 13px; }
+.sektorer { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.sektor { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 5.5em; gap: 8px; align-items: center; font-size: 13px; }
+.sektor b { text-align: right; font-weight: 500; font-family: var(--f-mono); font-size: 12px; }
+.sektor .stolpe { height: 8px; background: var(--flate-2); border-radius: 4px; overflow: hidden; display: block; }
+.sektor .stolpe i { display: block; height: 100%; background: var(--info); border-radius: 4px; }

@@ -16,6 +16,33 @@ services:
     mem_limit: 32m
     cpus: 0.25
     pids_limit: 64
+    networks:
+      - default
+      - intern
+    depends_on:
+      - primi-server
+
+  # Flerspillerserveren. Ingen porter ut: bare nginx når den, over det interne nettet.
+  primi-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: primi-server
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - primi-data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 64
+    networks:
+      - intern
 
 networks:
   # Eget nettverk uten NAT: containeren kan ta imot trafikk fra tunnelen, men ikke ringe ut
@@ -24,3 +51,14 @@ networks:
     driver_opts:
       com.docker.network.bridge.name: br-primi
       com.docker.network.bridge.enable_ip_masquerade: "false"
+  # Internt nett mellom nginx og serveren. «internal» betyr ingen vei ut av docker-maskinen.
+  # Broen får ingen IP-adresse på verten (inhibit_ipv4), så serveren når heller ikke selve verten.
+  intern:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.name: br-primi-int
+      com.docker.network.bridge.inhibit_ipv4: "true"
+
+volumes:
+  # Flerspillerspillene (SQLite). Overlever nye versjoner av containeren.
+  primi-data:

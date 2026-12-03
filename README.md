@@ -19,11 +19,15 @@ Kopier mappen til boksen og kjør:
 ```
 docker compose up -d --build
 ```
-Spillet ligger da på port 8080. Containeren er en nginx som bare sender filer. Den er begrenset til 32 MB minne og en kvart CPU-kjerne, og den bruker langt mindre.
+Spillet ligger da på port 8080. To containere:
+- **primi**: nginx som sender filene og videresender `/api/`. Den er begrenset til 32 MB minne og en kvart CPU-kjerne.
+- **primi-server**: flerspillerserveren (Node 24 uten avhengigheter, SQLite i volumet `primi-data`). Den har ingen porter ut og når bare nginx.
 
-**Sikring:** nginx kjører uten root (bruker 101), med skrivebeskyttet filsystem, uten Linux-rettigheter (`cap_drop: ALL`) og med `no-new-privileges`. Bare GET og HEAD er tillatt, og en Content-Security-Policy hindrer fremmede skript. Nettverket `br-primi` har ikke NAT, så containeren når verken internett eller hjemmenettet. Hold nginx-versjonen i `Dockerfile` oppdatert.
+**Sikring:** nginx kjører uten root (bruker 101), med skrivebeskyttet filsystem, uten Linux-rettigheter (`cap_drop: ALL`) og med `no-new-privileges`. Bare GET og HEAD er tillatt for filene, og en Content-Security-Policy hindrer fremmede skript. Nettverket `br-primi` har ikke NAT, så containeren når verken internett eller hjemmenettet. Hold nginx-versjonen i `Dockerfile` oppdatert.
 
-Vertsmaskinen selv kan containeren likevel nå (SSH, Plex osv.). Det stenges med en brannmurregel som krever sudo. Kjør én gang på docker-boksen:
+Flerspillerserveren har samme herding (bruker `node`, skrivebeskyttet, `cap_drop: ALL`). Den sitter bare på det interne nettet `br-primi-int` (`internal: true`, og broen har ingen IP-adresse på verten). Den når derfor verken internett, hjemmenettet eller selve verten, bare nginx. Testet 2026-12-03. Spillerne kjennes igjen på et hemmelig token per spill. Forespørslene er begrenset i størrelse (4 kB) og antall (120 i minuttet, 10 nye spill i timen), og bare trekk som motoren kan validere, godtas. Det finnes ingen fritekst utenom spillernavn (maks 30 tegn, vises alltid escapet).
+
+Vertsmaskinen selv kan nginx-containeren likevel nå (SSH, Plex osv.). Det stenges med en brannmurregel som krever sudo. Kjør én gang på docker-boksen:
 ```
 sudo tee /etc/systemd/system/primi-brannmur.service >/dev/null <<'EOF'
 [Unit]
@@ -47,7 +51,7 @@ Regelen stopper bare nye tilkoblinger *fra* containeren. Tunnelen og nettleseren
 - **Tailscale** (anbefalt for privat bruk): installer på boksen og telefonen. Da når du spillet fra hvor som helst, uten at det er synlig for andre.
 - **Cloudflare Tunnel**: gir en vanlig https-lenke du kan dele med andre, uten åpne porter.
 
-Spillet lagres i nettleseren. Et spill på mobilen og et spill på PC-en er derfor to separate spill.
+Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en er derfor to separate spill. Flerspillerspill lagres på serveren.
 
 ## Filer
 
@@ -62,13 +66,19 @@ Spillet lagres i nettleseren. Et spill på mobilen og et spill på PC-en er derf
 | `innhold/kommuner.json` | Kommunene, ordførerne og sakmalene for kommunesaker |
 | `web/motor.js` | Simuleringen. Ren logikk, kan kjøres uten nettleser. Alle handlinger går gjennom trekk (`utfor`) |
 | `web/husholdninger.js` | Regner ut lommeboka og hverdagen til husholdningene |
-| `web/runde.js` | Rundeklokken for multiplayer: måneder, frister og autopilot |
+| `web/runde.js` | Rundeklokken for flerspiller: måneder, frister og autopilot |
+| `web/flerspiller.js` | Nettverksdelen av flerspiller i nettleseren |
+| `server/spill.mjs`, `server/server.mjs` | Flerspillerserveren: lobby, plasser, trekk, frister, autopilot og lagring i SQLite |
+| `innhold/kommuner-alle.json` | Alle 357 kommuner med ekte tall fra SSB: folketall, eldre, sentralitet, regnskap 2025 og eiendomsskatt |
+| `verktoy/hent-kommuner.mjs` | Henter kommunetallene fra SSB på nytt (kjør hvert år når nytt regnskap er ute) |
 | `web/app.js`, `index.html`, `stil.css` | Grensesnittet |
 | `verktoy/test-motor.mjs` | Kjører hundrevis av spill med roboter som følger ulike strategier |
 | `verktoy/husholdning-test.mjs` | Viser hva husholdningene merker med ulike strategier |
 | `verktoy/kommune-test.mjs` | Følger kommunene, KS-forhandlingene, kommunevalget og målingene gjennom en periode |
+| `verktoy/opposisjon-test.mjs` | Opposisjonen spiller selv: krav, stemmer, mistillit og regjeringsskifte |
+| `verktoy/server-test.mjs` | Tester flerspillerserveren uten nett, med falsk klokke |
 | `verktoy/last.mjs` | Laster modell og innhold for verktøyene |
-| `MULTIPLAYER.md` | Plan for multiplayer |
+| `MULTIPLAYER.md` | Flerspiller: hva som virker, og planen videre |
 
 Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i en Steam-versjon.
 
@@ -77,4 +87,9 @@ Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i
 ```
 node verktoy/test-motor.mjs
 ```
-Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill, hvis et spill ikke kan spilles av likt på nytt fra trekkloggen, eller hvis ugyldige trekk slipper gjennom. Den spiller også en multiplayer-prøve med tre roller, rundeklokke og autopilot.
+Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill, hvis et spill ikke kan spilles av likt på nytt fra trekkloggen, eller hvis ugyldige trekk slipper gjennom. Den spiller også en multiplayer-prøve med tre roller, rundeklokke og autopilot, og en prøve der opposisjonen feller regjeringen med mistillit.
+
+```
+node verktoy/server-test.mjs
+```
+Spiller et helt flerspillerspill mot serverlogikken med falsk klokke: lobby, roller, juks som skal avvises, frister, autopilot og omstart.

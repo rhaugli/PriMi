@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **spillbar prototype (v0.3)** i nettleseren. Kode på GitHub: rhaugli/PriMi.
+Status: **spillbar prototype (v0.4)** i nettleseren, med flerspiller. Kode på GitHub: rhaugli/PriMi.
 
 ---
 
@@ -160,6 +160,8 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-03 | Konsekvenssporing: trykk på et tall under «Landet» og følg årsakene bakover til en beslutning, en spak, verden utenfor eller statskassen. Hvert utslag husker hvilken beslutning det kom fra. |
 | 2026-12-03 | Seks husholdninger (Kari, Ivar, Amira, Tor, Live og Sondre, Bente) viser hva politikken betyr i kroner per måned og i hverdagen. De er en linse på tallene og påvirker ikke simuleringen. |
 | 2026-12-03 | Multiplayer forberedt: alle handlinger er trekk som kan sjekkes og spilles av på nytt fra frø. Plan og åpne valg i MULTIPLAYER.md. |
+| 2026-12-03 | v0.4: Ekte flerspiller. En liten Node-server (SQLite, ingen avhengigheter) holder fasiten, og nettleserne bygger samme tilstand fra frø og trekk. Lobby med invitasjonslenke. Opposisjonen stemmer selv, setter prisen for støtte og kan felle regjeringen med mistillit. Da overtar det største partiet som stemte for, og spillet fortsetter. |
+| 2026-12-03 | Alle 357 kommuner med ekte tall fra SSB (KOSTRA-regnskap 2025, folketall 2026, sentralitet, eiendomsskatt). SSB publiserer ikke kommunebudsjettene, så regnskapet brukes. De 13 profilkommunene har alltid ekte tall. Hele landet kan slås på ved nytt spill. |
 | 2026-12-03 | Regningen kommer: ny statsgjeld koster renter, og underskudd som skyldes politikken (inkludert oljepenger over dagens uttak) gir inflasjon og svekker handlingsregelen, som gir høyere rente. Ettermælet teller statens formue. Robottestene feiler hvis én strategi har best ettermæle i 90 % av spillene. |
 
 ## Åpne spørsmål

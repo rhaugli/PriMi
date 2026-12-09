@@ -66,6 +66,7 @@ Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en 
 | `innhold/stortinget.json` | Partiene, setene, standpunktene og kravene deres |
 | `innhold/regjering.json` | Statsrådene som sender deg saker |
 | `innhold/husholdninger.json` | Husholdningene og hva de sier |
+| `innhold/scenarier.json` | Startscenariene: verden ved start, startsaker og scenarioenes egne saker |
 | `innhold/kommuner.json` | Kommunene, ordførerne og sakmalene for kommunesaker |
 | `web/motor.js` | Simuleringen. Ren logikk, kan kjøres uten nettleser. Alle handlinger går gjennom trekk (`utfor`) |
 | `web/husholdninger.js` | Regner ut lommeboka og hverdagen til husholdningene |
@@ -92,7 +93,7 @@ Datafilene er uavhengige av motor og grensesnitt, slik at de kan brukes videre i
 ```
 node verktoy/test-motor.mjs
 ```
-Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink. Testen feiler hvis én strategi har best ettermæle i nesten alle spill, hvis et spill ikke kan spilles av likt på nytt fra trekkloggen, eller hvis ugyldige trekk slipper gjennom. Den spiller også en multiplayer-prøve med tre roller, rundeklokke og autopilot, og en prøve der opposisjonen feller regjeringen med mistillit.
+Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strategiene passiv, tilfeldig, populist, ansvarlig, gavmild og flink med tilfeldige startscenarier. Testen feiler hvis én strategi har best ettermæle i nesten alle spill, hvis et spill ikke kan spilles av likt på nytt fra trekkloggen, eller hvis ugyldige trekk slipper gjennom. Den spiller også en multiplayer-prøve med tre roller, rundeklokke og autopilot, og en prøve der opposisjonen feller regjeringen med mistillit.
 
 ```
 node verktoy/server-test.mjs

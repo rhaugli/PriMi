@@ -11,6 +11,7 @@ export function lastModell({ alle = false } = {}) {
     stortinget: les('innhold/stortinget.json'),
     kommuner: les('innhold/kommuner.json'),
     kommunerAlle: les('innhold/kommuner-alle.json'),
+    scenarier: les('innhold/scenarier.json'),
     alleKommuner: alle,
   });
 }

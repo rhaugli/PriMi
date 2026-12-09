@@ -1,0 +1,139 @@
+{
+  "beskrivelse": "Startscenarier. Hvert scenario setter verden utenfor (eksterne, i indeks rundt 0) og hvilke saker som ligger i innboksen det første kvartalet: «faste» saker som kjennetegner scenarioet, pluss «trekk» tilfeldige fra «pulje». Verden får i tillegg litt tilfeldig variasjon fra frøet. Sakene under «saker» finnes bare som startsaker. Startsaker som ikke trekkes, kan dukke opp senere som vanlige tilfeldige saker.",
+  "scenarier": [
+    {
+      "id": "strom", "navn": "Strømkrisen", "ikon": "⚡",
+      "tekst": "Gassprisen i Europa har eksplodert, og strømregningen er doblet. Industrien vakler, og alle vil ha hjelp fra staten. Samtidig renner kraftinntektene inn i statskassen.",
+      "eksterne": { "gasspris": 3.4, "geopolitikk": 0.8, "matpriser_globalt": 0.3, "utenlandsk_rente": 0.3 },
+      "faste": ["strom", "smelteverk"],
+      "pulje": ["gjeng", "aksjer", "fode", "bonde", "ulv", "bom", "rente", "investorer", "nav_it", "fastlege", "laerer", "ks", "nato", "direktorat"],
+      "trekk": 3
+    },
+    {
+      "id": "olje", "navn": "Oljesmellen", "ikon": "🛢️",
+      "tekst": "Oljeprisen har falt som en stein. Rogaland mister tusenvis av jobber, kronen svekkes, og oljefondet har tapt mer på et kvartal enn hele statsbudsjettet for helse. Hvor mye tør du bruke?",
+      "eksterne": { "oljepris": -2.5, "gasspris": 0.3, "konjunktur": -1.2, "utenlandsk_rente": 0, "geopolitikk": 0.3 },
+      "faste": ["olje_jobber", "olje_fond"],
+      "pulje": ["investorer", "nav_it", "ks", "laerer", "fastlege", "bom", "direktorat", "bonde", "aksjer", "fode"],
+      "trekk": 3
+    },
+    {
+      "id": "rente", "navn": "Rentesjokket", "ikon": "📈",
+      "tekst": "Prisene stiger raskere enn lønningene, og renten i verden går bare én vei. Boliglånet spiser lønna til unge familier, og alle ser på deg.",
+      "eksterne": { "utenlandsk_rente": 1.6, "matpriser_globalt": 1.3, "gasspris": 1.0, "konjunktur": -0.3, "geopolitikk": 0.5 },
+      "faste": ["rente", "rente_boliglan", "matpriser"],
+      "pulje": ["investorer", "bom", "fastlege", "ks", "bonde", "nav_it", "laerer", "gjeng", "direktorat"],
+      "trekk": 2
+    },
+    {
+      "id": "krig", "navn": "Krig i Europa", "ikon": "🛡️",
+      "tekst": "Det er krig i Europa. NATO vil ha mer, gassen er et våpen, og titusener flykter. Forsvaret er tynnslitt, og beredskapen er en papirøvelse.",
+      "eksterne": { "geopolitikk": 2.5, "gasspris": 2.0, "migrasjon": 1.6, "matpriser_globalt": 0.6, "utenlandsk_rente": 0.3 },
+      "faste": ["nato", "krig_ammunisjon", "krig_flyktninger"],
+      "pulje": ["strom", "gjeng", "aksjer", "fode", "ks", "nav_it", "fastlege", "laerer", "direktorat"],
+      "trekk": 2
+    },
+    {
+      "id": "rolig", "navn": "Stille før stormen", "ikon": "🌤️",
+      "tekst": "Det går godt i Norge. Ledigheten er lav og kassen er full. Det er nå du kan gjøre noe langsiktig, før neste sjokk kommer. For det kommer.",
+      "eksterne": { "gasspris": 0, "konjunktur": 0.6, "geopolitikk": 0.3, "utenlandsk_rente": 0, "matpriser_globalt": 0 },
+      "faste": ["rolig_overskudd"],
+      "pulje": ["direktorat", "nav_it", "fastlege", "laerer", "ks", "ulv", "bom", "fode", "investorer", "bonde"],
+      "trekk": 4
+    }
+  ],
+  "saker": [
+    {
+      "id": "olje_jobber", "avsender": "naering", "tittel": "8 000 oljejobber forsvinner", "heat": 3, "vekst": 0.5,
+      "tekst": "Leverandørindustrien på Vestlandet sier opp folk i rekordfart. Ordførerne i Rogaland krever en krisepakke, og LO truer med politisk streik.",
+      "utlop": { "kvartaler": 2, "valg": "c" },
+      "valg": [
+        { "id": "a", "tekst": "Krisepakke til leverandørindustrien", "beskrivelse": "Skattelette og statlige oppdrag holder hjulene i gang. Dyrt, og bransjen omstiller seg ikke.", "kapital": 1,
+          "effekter": [{ "var": "sektor_olje", "v": 0.6, "q": 8 }, { "var": "ledighet", "v": -0.3, "q": 6 }, { "var": "utslipp", "v": 0.2, "q": 8 }], "kostAar": 6, "kostQ": 8,
+          "overskrift": "Krisepakke til oljebransjen: – Vi kjøper oss tid" },
+        { "id": "b", "tekst": "Omstilling: havvind og nye næringer", "beskrivelse": "Penger til de ansatte og til ny industri. Virker sakte, men varig.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "ledighet", "v": 0.2, "q": 4 }, { "var": "nyetableringer", "v": 0.5, "q": 12, "etter": 2 }, { "var": "humankapital", "v": 0.2, "q": -1, "etter": 2 }], "engangs": 4,
+          "overskrift": "Fra olje til havvind: regjeringen satser på omstilling" },
+        { "id": "c", "tekst": "Markedet må ta det", "beskrivelse": "Ingen hjelp. Oljebransjen har tjent godt i 50 år.",
+          "effekter": [{ "var": "ledighet", "v": 0.6, "q": 6 }, { "var": "opplevd_okonomi", "v": -0.5, "q": 4 }, { "var": "protestparti", "v": 0.3, "q": 4 }],
+          "overskrift": "Stavanger i sjokk: – Staten har sviktet oss" }
+      ]
+    },
+    {
+      "id": "olje_fond", "avsender": "finans", "tittel": "Oljefondet falt 15 % på et kvartal", "heat": 2, "vekst": 0.4,
+      "tekst": "Fondet har tapt over 3 000 milliarder. Handlingsregelen sier at du må bruke mindre. Statsrådene sier at nå er tiden for å bruke mer.",
+      "valg": [
+        { "id": "a", "tekst": "Hold handlingsregelen", "beskrivelse": "Bruk mindre oljepenger, som regelen sier. Kutt der det svir minst.", "standard": true,
+          "spak": { "spak_oljepenger": -0.1 }, "effekter": [{ "var": "handlingsregel", "v": 0.3, "q": 8 }, { "var": "opplevd_okonomi", "v": -0.2, "q": 3 }],
+          "overskrift": "Finansministeren strammer inn: – Vi kan ikke bruke penger vi ikke har" },
+        { "id": "b", "tekst": "Bruk mer nå, spar senere", "beskrivelse": "Motkonjunkturpolitikk. Lærebøkene er enige, men senere kommer sjelden.", "kapital": 1,
+          "spak": { "spak_oljepenger": 0.2 }, "effekter": [{ "var": "handlingsregel", "v": -0.3, "q": 8 }, { "var": "ledighet", "v": -0.2, "q": 4 }],
+          "overskrift": "Regjeringen tar mer fra oljefondet: – Krisen krever det" },
+        { "id": "c", "tekst": "Sett ned et utvalg om fondet", "beskrivelse": "Et ekspertutvalg skal se på investeringsstrategien. Ingen bestemmer noe på to år.",
+          "effekter": [{ "var": "utvalg", "v": 0.3, "q": 8 }, { "var": "mediestorm", "v": 0.2, "q": 1 }],
+          "overskrift": "Fondet faller, regjeringen nedsetter utvalg" }
+      ]
+    },
+    {
+      "id": "rente_boliglan", "avsender": "finans", "tittel": "Boliglånsrenten passerer 7 %", "heat": 3, "vekst": 0.5,
+      "tekst": "Unge familier betaler 8 000 kroner mer i måneden enn for to år siden. Bankene tjener rekordmye, og boligbyggingen har stoppet opp.",
+      "utlop": { "kvartaler": 2, "valg": "c" },
+      "valg": [
+        { "id": "a", "tekst": "Rentestøtte til førstegangskjøpere", "beskrivelse": "Direkte hjelp til de som sliter mest. Kan presse prisene opp igjen.", "kapital": 1,
+          "effekter": [{ "var": "boutgifter", "v": -0.4, "q": 6 }, { "var": "opplevd_okonomi", "v": 0.4, "q": 4 }, { "var": "boligpriser", "v": 0.2, "q": 6 }, { "var": "inflasjon", "v": 0.1, "q": 4 }], "kostAar": 5, "kostQ": 6,
+          "overskrift": "Staten tar en del av renteregningen for unge" },
+        { "id": "b", "tekst": "Skatt på bankenes ekstraprofitt", "beskrivelse": "Pengene går til bostøtte. Bankene truer med å sette opp renten enda mer.", "kapital": 2,
+          "effekter": [{ "var": "opplevd_rettferd", "v": 0.5, "q": 6 }, { "var": "investeringer", "v": -0.2, "q": 6 }, { "var": "fattigdom", "v": -0.2, "q": 6 }],
+          "overskrift": "Bankskatt: – Nå er det bankenes tur å bidra" },
+        { "id": "c", "tekst": "Renten er Norges Banks sak", "beskrivelse": "Prinsipielt riktig. Politisk dyrt.", "standard": true,
+          "effekter": [{ "var": "opplevd_okonomi", "v": -0.5, "q": 4 }, { "var": "boligbygging", "v": -0.3, "q": 6 }],
+          "overskrift": "Statsministeren til boligkjøperne: – Renten er ikke min sak" }
+      ]
+    },
+    {
+      "id": "krig_ammunisjon", "avsender": "forsvar", "tittel": "Forsvarssjefen: Vi har ammunisjon til én uke", "heat": 3, "vekst": 0.5,
+      "tekst": "En lekket rapport viser at lagrene er nesten tomme. Forsvarssjefen ber om 20 milliarder ekstra, og NATO-ambassadøren ringer daglig.",
+      "valg": [
+        { "id": "a", "tekst": "Krisebevilgning til forsvaret", "beskrivelse": "20 milliarder ekstra, også til norsk forsvarsindustri.", "kapital": 1,
+          "spak": { "spak_forsvar": 15 }, "effekter": [{ "var": "forsvarsevne", "v": 0.5, "q": -1, "etter": 2 }, { "var": "forsvarsindustri", "v": 0.4, "q": 12 }, { "var": "nato", "v": 0.5, "q": 8 }],
+          "overskrift": "Rekordløft for forsvaret: – Beredskap koster" },
+        { "id": "b", "tekst": "Kjøp sammen med de nordiske landene", "beskrivelse": "Billigere og tregere. Det første leveransen kommer om to år.", "standard": true,
+          "spak": { "spak_forsvar": 5 }, "effekter": [{ "var": "forsvarsevne", "v": 0.3, "q": -1, "etter": 4 }, { "var": "nato", "v": 0.2, "q": 4 }],
+          "overskrift": "Norden går sammen om ammunisjon" },
+        { "id": "c", "tekst": "Stopp lekkasjen og vent på langtidsplanen", "beskrivelse": "Ingen nye penger nå. Pressen kaller det strutsepolitikk.",
+          "effekter": [{ "var": "trygghet", "v": -0.4, "q": 4 }, { "var": "nato", "v": -0.4, "q": 6 }, { "var": "mediestorm", "v": 0.4, "q": 2 }],
+          "overskrift": "Regjeringen jakter lekkasjen i stedet for ammunisjonen" }
+      ]
+    },
+    {
+      "id": "krig_flyktninger", "avsender": "kommunal", "tittel": "30 000 flyktninger på vei", "heat": 2, "vekst": 0.5, "kommune": true,
+      "tekst": "UDI regner med at 30 000 kommer i år. Kommunene vil hjelpe, men trenger penger, boliger og lærere. Noen ordførere sier nei.",
+      "valg": [
+        { "id": "a", "tekst": "Full finansiering til kommunene", "beskrivelse": "Staten betaler alt. Kommunene sier ja, og de nye kommer raskere i jobb.", "kapital": 1,
+          "effekter": [{ "var": "kommuneokonomi", "v": 0.3, "q": 6 }, { "var": "arbeidsinnvandring", "v": 0.3, "q": 12, "etter": 4 }, { "var": "sysselsetting", "v": 0.2, "q": 12, "etter": 4 }], "kostAar": 8, "kostQ": 8,
+          "overskrift": "Staten betaler, kommunene sier ja til flyktningene" },
+        { "id": "b", "tekst": "Spre dem jevnt med pålegg", "beskrivelse": "Alle kommuner tar sin del. Billig og rettferdig, men ikke alle er glade.", "standard": true,
+          "effekter": [{ "var": "kommuneokonomi", "v": -0.3, "q": 6 }, { "var": "protestparti", "v": 0.2, "q": 4 }], "kostAar": 3, "kostQ": 8,
+          "overskrift": "Alle kommuner må ta imot flyktninger" },
+        { "id": "c", "tekst": "Stram inn og ta imot færre", "beskrivelse": "Strengere regler. Populært hos noen, og nabolandene får flere.",
+          "effekter": [{ "var": "protestparti", "v": -0.2, "q": 4 }, { "var": "arbeidskraftmangel", "v": 0.2, "q": 12, "etter": 4 }, { "var": "opplevd_rettferd", "v": -0.2, "q": 4 }],
+          "overskrift": "Regjeringen strammer inn: – Vi har ikke kapasitet" }
+      ]
+    },
+    {
+      "id": "rolig_overskudd", "avsender": "finans", "tittel": "Rekordoverskudd: 80 milliarder mer enn ventet", "heat": 2, "vekst": 0.3,
+      "tekst": "Skatteinntektene har overrasket alle. Alle statsrådene har en idé om hva pengene skal brukes til, og Stortinget har mange flere.",
+      "valg": [
+        { "id": "a", "tekst": "Spar alt i fondet", "beskrivelse": "Kjedelig og klokt. Ingen takker deg for det før om 20 år.", "standard": true,
+          "effekter": [{ "var": "handlingsregel", "v": 0.2, "q": 8 }, { "var": "opplevd_okonomi", "v": -0.1, "q": 2 }],
+          "overskrift": "Finansministeren setter overskuddet på bok" },
+        { "id": "b", "tekst": "Engangsløft for vei, jernbane og vedlikehold", "beskrivelse": "Gir varige verdier, men byggebransjen er allerede full.", "kapital": 1,
+          "effekter": [{ "var": "infrastruktur", "v": 0.4, "q": -1, "etter": 4 }, { "var": "etterslep", "v": -0.3, "q": -1, "etter": 2 }, { "var": "inflasjon", "v": 0.15, "q": 4 }], "engangs": 30,
+          "overskrift": "30 milliarder til vei og bane: – Nå tetter vi hullene" },
+        { "id": "c", "tekst": "Skattelette til alle", "beskrivelse": "Folk merker det i lommeboka. Det merkes også i inflasjonen.", "kapital": 1,
+          "spak": { "spak_inntektsskatt": -1 }, "effekter": [{ "var": "opplevd_okonomi", "v": 0.4, "q": 4 }],
+          "overskrift": "Skattekutt for alle: – Folk skal få beholde mer selv" }
+      ]
+    }
+  ]
+}

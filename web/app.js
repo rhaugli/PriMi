@@ -36,11 +36,11 @@ const navn = (id) => M.kart.variabler[M.idx[id]]?.navn ?? id;
 
 async function start() {
   try {
-    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle] = await Promise.all(
-      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json'].map((u) =>
+    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle, scenarier] = await Promise.all(
+      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json', 'innhold/scenarier.json'].map((u) =>
         fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
-    data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle } };
+    data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle, scenarier } };
     M = modellFor(false);
     R = regjering;
     H = husholdninger;
@@ -108,7 +108,8 @@ function tegnTopp() {
   const ko = motor.koSummer(M, S);
   const plasser = M.kal.kalender.plasser;
   $('#kvartal').textContent = motor.kvartalEtikett(M, S.kvartal);
-  $('#parti').textContent = `${S.parti} · kvartal ${S.kvartal + 1} av ${M.kal.kvartalerPerPeriode}`;
+  const sc = M.scenarioMap[S.scenario];
+  $('#parti').textContent = `${S.parti}${sc ? ` · ${sc.ikon} ${sc.navn}` : ''} · kvartal ${S.kvartal + 1} av ${M.kal.kvartalerPerPeriode}`;
   let prikker = '';
   for (let i = 0; i < Math.max(plasser, ko.kalender); i++) {
     prikker += i < ko.kalender ? (i >= plasser ? '<span class="over">●</span>' : '●') : '○';
@@ -368,6 +369,7 @@ function tegnStorting() {
   const utsatt = motor.utsattAvstemning(M, S);
   $('#innhold').innerHTML = `
     ${malingHtml()}
+    ${lofteHtml()}
     ${avstemningerHtml()}
     <div class="banner">Du leder en mindretallsregjering. Lag et forslag med én eller flere reformer, se hvordan partiene vil stemme, og kjøp støtte med avtaler. ${utsatt ? 'Partiene med spillere stemmer selv, og avstemningen skjer når kvartalet er over.' : 'Avstemningen skjer med en gang.'}</div>
     ${S.forslag ? '' : panel}
@@ -771,6 +773,7 @@ function visValg() {
     ${egen}
     <p class="seksjon-tittel">Regjeringens oppslutning</p>
     <div class="stor-tall ${v.gjenvalgt ? 'opp' : 'ned'}">${nb(v.oppslutning, 1)} %</div>
+    ${v.lofter.length ? `<p class="noyt" style="font-size:13px">Målingen: ${nb(v.maaling, 1)} %. Valgløftene: ${v.loftebonus >= 0 ? '+' : '−'}${nb(Math.abs(v.loftebonus), 1)} (${v.lofter.map((l) => `${l.holdt ? '✓' : '✗'} ${esc(l.tekst.toLowerCase())}`).join(', ')}).</p>` : ''}
     <p>${v.gjenvalgt ? `Du er gjenvalgt! Du trengte ${M.kal.valgTerskel} %.` : `Du trengte ${M.kal.valgTerskel} %. Du er ute.`}
       En statsminister som ikke rørte en eneste sak, ville fått ${nb(v.passivOppslutning, 1)} %.</p>
     <p class="seksjon-tittel">Stortingsvalget · 169 mandater, 85 gir flertall</p>
@@ -796,7 +799,16 @@ function visValg() {
     <button class="hoved" type="button" data-nytt>Ny periode</button>`);
 }
 
-function visStart(kanAvbryte = false) {
+let startScenario = 'tilfeldig';
+function scenarioValg(valgt) {
+  const kort = (id, ikon, navn, tekst) => `<button class="valg${valgt === id ? ' valgt' : ''}" type="button" data-scenario="${id}">
+    <span class="bokstav">${ikon}</span><span class="tekst">${esc(navn)}</span><span class="besk">${esc(tekst)}</span></button>`;
+  return `<p class="seksjon-tittel">Hvordan ser verden ut når du tar over?</p>
+    <div class="valgliste">${kort('tilfeldig', '🎲', 'Tilfeldig', 'Du får vite det når du kommer inn på kontoret.')}
+    ${M.scenarier.map((x) => kort(x.id, x.ikon, x.navn, x.tekst)).join('')}</div>`;
+}
+
+function visStart(kanAvbryte = false, parti = null) {
   aapneArk(`
     <div class="ark-topp"><h2>PriMi</h2>${kanAvbryte ? '<button class="lukk" type="button" data-lukk aria-label="Lukk">×</button>' : ''}</div>
     <p class="undertittel">Det er lett å styre et land. Helt til noen må betale regningen.</p>
@@ -807,14 +819,38 @@ function visStart(kanAvbryte = false) {
       <li>Du leder en <b>mindretallsregjering</b>. Budsjett og reformer må gjennom Stortinget, og du må forhandle med de andre partiene.</li>
       <li>Statsbudsjettet kan endres om våren og høsten. Reformer kan legges frem når som helst.</li>
       <li><b>Kommunene</b> har egne ordførere og vil ha penger. Hver vår forhandler du med KS, og midt i perioden er det kommunevalg.</li>
+      <li>Partiet ditt gikk til valg på <b>to løfter</b>. Holder du dem, gir det velgere på valgdagen.</li>
       <li>Til slutt dømmer historiebøkene deg: ble landet faktisk bedre?</li>
     </ul>
     <div class="skjema"><label for="parti-valg">Ditt parti</label>
-      <select id="parti-valg">${PARTIER.map((p) => `<option>${esc(p)}</option>`).join('')}</select></div>
+      <select id="parti-valg">${PARTIER.map((p) => `<option${p === parti ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+    ${scenarioValg(startScenario)}
     <label class="avkrysning"><input type="checkbox" id="alle-kommuner"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner, med ekte regnskap fra SSB (ellers 13)</label>
-    <p class="noyt" style="font-size:13px">Versjon 0.5. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.6. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>`);
+}
+
+// Første kvartal: hva slags verden du arver, og hva du har lovet velgerne.
+function visIntro() {
+  const sc = M.scenarioMap[S.scenario];
+  aapneArk(`
+    <div class="ark-topp"><h2>${sc ? `${sc.ikon} ${esc(sc.navn)}` : 'Velkommen, statsminister'}</h2></div>
+    ${sc ? `<p>${esc(sc.tekst)}</p>` : ''}
+    ${erPM() ? `<p>Innboksen har ${S.aktive.length} saker. Det blir flere hvert kvartal.</p>` : ''}
+    ${lofteHtml()}
+    <button class="hoved" type="button" data-lukk>Til kontoret</button>`);
+}
+
+function lofteHtml() {
+  const liste = motor.lofter(M, S);
+  if (!liste.length) return '';
+  const p = M.kal.loftePoeng;
+  return `<p class="seksjon-tittel">Valgløftene ${esc(motor.regjeringsParti(M, S).kort)} gikk til valg på</p>
+    <div class="lofter">${liste.map((l) => `<div class="lofte ${l.holdt ? 'holdt' : ''}"><span>${l.holdt ? '✓' : '○'}</span>
+      <span><b>${esc(l.tekst)}</b><small class="noyt">${l.vis ? `${esc(M.visningMap[l.vis].navn)}: ${esc(l.fra)} da dere tok over, nå ${esc(l.na)}` : `${esc(M.spakMap[l.spak].navn)}: ${esc(spakTekst(M.spakMap[l.spak], +l.na))} vedtatt`}</small></span>
+      <b class="${l.holdt ? 'opp' : 'noyt'}">${l.holdt ? 'Holdt' : 'Ikke ennå'}</b></div>`).join('')}</div>
+    <p class="hjelp">Hvert holdt løfte gir ${nb(p, 1)} prosentpoeng på valgdagen. Hvert brutt løfte koster like mye.</p>`;
 }
 
 function visMeny() {
@@ -966,11 +1002,14 @@ function bindHendelser() {
     if (t.closest('[data-videre]')) { if (S.ferdig) visValg(); else lukkArk(); return; }
     if (t.closest('[data-bekreft-nytt]')) { $('#bekreft').hidden = false; return; }
     if (t.closest('[data-nytt]')) { if (mp) return forlatFlerspill(); visStart(); return; }
+    const scv = t.closest('[data-scenario]');
+    if (scv) { startScenario = scv.dataset.scenario; const alle = $('#alle-kommuner').checked; visStart(false, $('#parti-valg').value); $('#alle-kommuner').checked = alle; return; }
     if (t.closest('[data-start]')) {
       M = modellFor($('#alle-kommuner').checked);
-      S = motor.nyttSpill(M, { parti: $('#parti-valg').value });
+      S = motor.nyttSpill(M, { parti: $('#parti-valg').value, scenario: startScenario });
       fane = 'innboks';
-      lagre(); lukkArk(); tegn();
+      lagre(); tegn();
+      return visIntro();
     }
   });
   $('#ark').addEventListener('cancel', (e) => { if (!S) e.preventDefault(); });
@@ -1074,6 +1113,7 @@ function brukStatus(st, bekreftet = null) {
   }
   if (forrigeStatus !== 'igang' && forrigeStatus !== 'ferdig') lukkArk();
   tegn();
+  if (forrigeStatus === 'lobby') return visIntro();
   // Kvartalet er over: avisen kommer uansett hva som er åpent, for valgene er låst nå.
   if (S.kvartal > kvartal) visAvis(S.logg.at(-1));
 }
@@ -1310,6 +1350,7 @@ function visNyttFlerspill() {
       <option value="dag">Én måned per døgn (ett kvartal på tre dager)</option><option value="time">Én måned per time</option>
       <option value="ti">Én måned per ti minutter</option><option value="lyn">Lynspill: ett minutt per måned</option></select></div>
     <div class="skjema"><label for="mp-regj">Hvem sitter med regjeringsmakt?</label><select id="mp-regj">${M.ting.partier.map((p) => `<option value="${p.id}">${esc(p.navn)}</option>`).join('')}</select></div>
+    <div class="skjema"><label for="mp-scenario">Startscenario</label><select id="mp-scenario"><option value="tilfeldig">🎲 Tilfeldig</option>${M.scenarier.map((x) => `<option value="${x.id}">${x.ikon} ${esc(x.navn)}</option>`).join('')}</select></div>
     <label class="avkrysning"><input type="checkbox" id="mp-alle"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner (ellers 13)</label>
     <p class="noyt" style="font-size:13px">Du blir statsminister. Du kan bytte plass i lobbyen før spillet starter.</p>
     <button class="hoved" type="button" data-mp-opprett>Opprett spill</button>
@@ -1375,7 +1416,7 @@ function visLobby() {
   if ($('#ark').open && document.activeElement?.id === 'mp-plass') return;
   aapneArk(`
     <div class="ark-topp"><h2>Lobby · ${esc(mp.kode)}</h2><button class="lukk" type="button" data-forlat aria-label="Forlat">×</button></div>
-    <p>${esc(st.spill.tempoNavn)}. ${st.spill.alleKommuner ? `Alle ${st.plasser.kommuner.length} kommuner er med.` : '13 kommuner er med.'}</p>
+    <p>${esc(st.spill.tempoNavn)}. ${M.scenarioMap[st.spill.scenario] ? `Startscenario: ${M.scenarioMap[st.spill.scenario].ikon} ${esc(M.scenarioMap[st.spill.scenario].navn)}.` : 'Tilfeldig startscenario.'} ${st.spill.alleKommuner ? `Alle ${st.plasser.kommuner.length} kommuner er med.` : '13 kommuner er med.'}</p>
     <p class="seksjon-tittel">Inviter flere</p>
     <div class="lenkeboks"><code>${esc(lenke)}</code><button class="sekundaer" type="button" data-del="${esc(lenke)}">Del lenken</button></div>
     <p class="seksjon-tittel">Spillere (${st.spillere.length})</p>
@@ -1419,7 +1460,7 @@ async function flerKlikk(t) {
     if (!navn) return toast('Skriv inn et navn.'), true;
     try { localStorage.setItem('primi-navn', navn); } catch { /* privat modus */ }
     const regjering = $('#mp-regj').value;
-    const r = await fler.opprett({ navn, tempo: $('#mp-tempo').value, regjering, plass: { parti: regjering }, alleKommuner: $('#mp-alle').checked });
+    const r = await fler.opprett({ navn, tempo: $('#mp-tempo').value, regjering, plass: { parti: regjering }, alleKommuner: $('#mp-alle').checked, scenario: $('#mp-scenario').value });
     if (r.feil) return toast(r.feil), true;
     fler.huskSpill(r.kode, { token: r.token, navn });
     return aapneFlerspill(r.kode), true;

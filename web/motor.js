@@ -62,6 +62,9 @@ export function kompiler(kart, kal, innhold) {
   // Gamle saker med «sjanse» trekkes nå sammen med de tilfeldige.
   const spakMap = Object.fromEntries(spaker.map((s) => [s.id, s]));
   const saker = Object.fromEntries(innhold.saker.map((s) => [s.id, s.sjanse && !s.tilfeldig ? { ...s, tilfeldig: true, vekt: s.vekt ?? s.sjanse * 10 } : s]));
+  // Scenarioenes egne saker kommer bare inn som startsaker.
+  for (const sak of innhold.scenarier?.saker || []) saker[sak.id] = sak;
+  const scenarier = innhold.scenarier?.scenarier || [];
   // Kommunene. Hver sakmal blir én sak per kommune, med kommunens navn, prosjekt og beløp fylt inn.
   const kdata = innhold.kommuner || { kommuner: [], saker: [] };
   const kommuner = ekteKommuner(kdata, innhold.kommunerAlle, innhold.alleKommuner);
@@ -84,6 +87,7 @@ export function kompiler(kart, kal, innhold) {
   }
   const kommuneMap = Object.fromEntries(kommuner.map((k) => [k.id, k]));
   return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null, kommuner, kommuneMap, kdata, sumVekt,
+    scenarier, scenarioMap: Object.fromEntries(scenarier.map((x) => [x.id, x])),
     alleKommuner: !!innhold.alleKommuner, ssb: innhold.kommunerAlle ? { kilde: innhold.kommunerAlle.kilde, aar: innhold.kommunerAlle.aar, landet: innhold.kommunerAlle.landet } : null };
 }
 
@@ -150,7 +154,8 @@ export function erBudsjettKvartal(M, S) {
 // ---------- Nytt spill ----------
 
 // mennesker: hvem som spilles av mennesker i multiplayer, f.eks. { kommuner: { oslo: true }, partier: { frp: true } }.
-export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false, mennesker = null } = {}) {
+// scenario: id fra innhold/scenarier.json, «tilfeldig» (velges fra frøet) eller null (den gamle faste starten, brukes av testene).
+export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false, mennesker = null, scenario = null } = {}) {
   const n = M.ids.length;
   const k = M.kal;
   const S = {
@@ -169,14 +174,27 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     allianser: { distrikt: [], storby: [] }, aaretsKommune: [],
     alleKommuner: !!M.alleKommuner, stemmer: {}, krav: {}, forslag: null, mistillit: null, mistillitSist: {}, regjering: null, seter: null, skifter: [],
   };
-  for (const [id, e] of Object.entries(k.eksterne)) S.x[M.idx[id]] = e.start || 0;
-  const pris0 = k.penger.kraft.startPris;
-  S.penger.kraftKo = new Array(k.penger.kraft.etterslep).fill(k.penger.kraft.perKrone * (pris0 - k.penger.kraft.bunn));
+  // Scenarioet setter verden utenfor. I tillegg varierer verden litt fra spill til spill.
+  const sc = scenario && M.scenarier.length ? (M.scenarioMap[scenario] || M.scenarier[seed % M.scenarier.length]) : null;
+  S.scenario = sc?.id ?? null;
+  for (const [id, e] of Object.entries(k.eksterne)) {
+    S.x[M.idx[id]] = sc ? (sc.eksterne[id] ?? e.start ?? 0) + 0.5 * e.sigma * verden(S) : e.start || 0;
+  }
+  const kraftKo = (pris) => new Array(k.penger.kraft.etterslep).fill(k.penger.kraft.perKrone * Math.max(0, pris - k.penger.kraft.bunn));
+  S.penger.kraftKo = kraftKo(k.penger.kraft.startPris);
   for (let i = 0; i < 8; i++) S.hist.push(S.x.slice());
 
-  // Innsving: la sjokkene som finnes ved start (strømkrisen) slå gjennom før spilleren kommer inn.
+  // Innsving: la sjokkene som finnes ved start (strømkrisen, oljesmellen …) slå gjennom før spilleren kommer inn.
   const P = new Float64Array(n);
   for (let i = 0; i < 3; i++) grafSteg(M, S, P);
+  // Kraftinntektene kommer med etterslep. Med scenario følger de strømprisen etter innsvingen.
+  if (sc) S.penger.kraftKo = kraftKo(vis(M, S, 'strompris'));
+  // Startsakene: scenarioets faste saker og noen trukket fra puljen. Færre enn før, så starten er lettere å komme inn i.
+  if (sc) {
+    const pulje = sc.pulje.filter((id) => M.saker[id] && !sc.faste.includes(id));
+    S.startSaker = sc.faste.filter((id) => M.saker[id]);
+    for (let i = 0; i < sc.trekk && pulje.length; i++) S.startSaker.push(pulje.splice(Math.floor(neste(S) * pulje.length), 1)[0]);
+  }
   // Juster basisverdier slik at startbildet viser ekte nøkkeltall.
   for (const v of M.visning) if (v.start !== undefined) S.base[v.id] = v.start - v.skala * S.x[v.i];
   S.spakerVedtatt = { ...S.spaker };
@@ -399,8 +417,8 @@ export function utsattAvstemning(M, S) {
 
 // Spill av et helt spill fra frø, parti og trekk. Gir samme tilstand som originalen.
 // hopp: hopp over trekk som ikke går lenger (multiplayer etter en ny versjon av motoren), i stedet for å stoppe.
-export function spillAv(M, { seed, parti, mennesker = null }, trekk, { hopp = false } = {}) {
-  const S = nyttSpill(M, { seed, parti, mennesker });
+export function spillAv(M, { seed, parti, mennesker = null, scenario = null }, trekk, { hopp = false } = {}) {
+  const S = nyttSpill(M, { seed, parti, mennesker, scenario });
   trekk.forEach((tr, i) => {
     const r = utfor(M, S, tr);
     if (r?.feil && !hopp) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
@@ -982,6 +1000,7 @@ export function migrer(M, S) {
   S.stemmer ||= {}; S.krav ||= {}; S.forslag ??= null; S.mistillit ??= null; S.mistillitSist ||= {};
   S.regjering ??= null; S.seter ??= null; S.skifter ||= [];
   S.allianser ||= { distrikt: [], storby: [] }; S.aaretsKommune ||= [];
+  S.scenario ??= null;
   return S;
 }
 
@@ -1013,6 +1032,8 @@ function nyeSaker(M, S) {
   const k = S.kvartal;
   const aktiv = new Set(S.aktive.map((a) => a.id));
   const legg = (sak) => { S.aktive.push({ id: sak.id, heat: sak.heat ?? 1, alder: 0, fra: k }); aktiv.add(sak.id); };
+  const sc = S.scenario && M.scenarioMap[S.scenario];
+  if (sc && k === 0) for (const id of S.startSaker || []) legg(M.saker[id]);
 
   for (const p of S.planlagt.filter((p) => p.kvartal <= k)) if (!aktiv.has(p.sak)) legg(M.saker[p.sak]);
   S.planlagt = S.planlagt.filter((p) => p.kvartal > k);
@@ -1023,7 +1044,12 @@ function nyeSaker(M, S) {
     if (aktiv.has(sak.id)) continue;
     const sist = S.ferdige[sak.id];
     if (sist !== undefined && k - sist < (sak.gjentas ?? 8)) continue;
-    if (sak.start !== undefined) { if (sak.start === k && sist === undefined) legg(sak); continue; }
+    if (sak.start !== undefined) {
+      // Med scenario: startsakene i puljen som ikke ble trukket, kan komme senere som vanlige saker.
+      if (sc) { if (k >= 2 && sc.pulje.includes(sak.id)) pott.push(sak); }
+      else if (sak.start === k && sist === undefined) legg(sak);
+      continue;
+    }
     if (k < (sak.fra ?? 0)) continue;
     if (sak.sesong && !sak.sesong.includes(k % 4)) continue;
     if (sak.trigger) {
@@ -1302,8 +1328,8 @@ const nbTall = (v) => v.toLocaleString('nb-NO', { maximumFractionDigits: 1 });
 // Regjeringens oppslutning kommer fra årsakskartet. Resten fordeles på opposisjonspartiene etter
 // hvor godt de treffer det som har skjedd (aksene deres), protestvelgerne, ordførerne og utspillene.
 
-export function maling(M, S) {
-  const opp = vis(M, S, 'oppslutning');
+export function maling(M, S, ekstra = 0) {
+  const opp = Math.max(1, vis(M, S, 'oppslutning') + ekstra);
   const liste = partier(M, S);
   const vekt = Object.fromEntries(liste.filter((p) => !p.regjering).map((p) => [p.id, p.seter * Math.exp(S.velgere?.[p.id] || 0)]));
   const sum = Object.values(vekt).reduce((a, b) => a + b, 0);
@@ -1418,16 +1444,38 @@ function fremskriv(M, S, kvartaler) {
 }
 
 // Kjør hele perioden uten å gjøre noe som helst, med samme frø: kontrafaktisk sammenligning.
-export function passivStatsminister(M, seed) {
-  const S = nyttSpill(M, { seed, parti: 'Ingen' });
+export function passivStatsminister(M, seed, scenario = null) {
+  const S = nyttSpill(M, { seed, parti: 'Ingen', scenario });
   while (!S.ferdig) simuler(M, S);
   return S;
 }
 
 // Stortingsvalget: andeler, mandater og hvem som danner regjering. Gjenvalg avgjøres av terskelen
 // for regjeringspartiet (valgTerskel). Taper du, danner det største opposisjonspartiet regjering.
-export function stortingsvalg(M, S, gjenvalgt) {
-  const liste = maling(M, S);
+// ---------- Valgløfter ----------
+// Regjeringspartiet gikk til valg på noen løfter. Holdte løfter gir velgere på valgdagen, brutte løfter koster.
+// Et løfte er enten et tall som skal bli bedre (vis) eller en budsjettpost som skal flyttes (spak).
+export function lofter(M, S) {
+  const p = M.ting.partier.find((q) => q.id === regjeringsParti(M, S).id);
+  const fra = S.logg[0].vis;
+  return (p.lofter || []).map((l) => {
+    if (l.vis) {
+      const v = M.visningMap[l.vis];
+      const d = (S.sisteVis[l.vis] - fra[l.vis]) * l.retning;
+      return { ...l, holdt: d >= v.terskel, fremgang: d / v.terskel, fra: formater(fra[l.vis], v), na: formater(S.sisteVis[l.vis], v) };
+    }
+    const sp = M.spakMap[l.spak];
+    const d = (S.spakerVedtatt[l.spak] - sp.standard) * l.retning;
+    return { ...l, holdt: d >= sp.steg - 1e-9, fremgang: d / sp.steg, fra: String(sp.standard), na: String(S.spakerVedtatt[l.spak]) };
+  });
+}
+export function loftebonus(M, S) {
+  const liste = lofter(M, S);
+  return M.kal.loftePoeng * (liste.filter((l) => l.holdt).length - liste.filter((l) => !l.holdt).length);
+}
+
+export function stortingsvalg(M, S, gjenvalgt, ekstra = 0) {
+  const liste = maling(M, S, ekstra);
   const seter = mandater(M, liste);
   const partier = liste.map((p) => ({ id: p.id, navn: p.navn, kort: p.kort, farge: p.farge, andel: p.andel, mandater: seter[p.id], regjering: !!p.regjering }));
   const ny = gjenvalgt ? partier.find((p) => p.regjering) : partier.filter((p) => !p.regjering)[0];
@@ -1435,8 +1483,10 @@ export function stortingsvalg(M, S, gjenvalgt) {
 }
 
 export function valgresultat(M, S) {
-  const opp = vis(M, S, 'oppslutning');
-  const passiv = passivStatsminister(M, S.seed);
+  const maalt = vis(M, S, 'oppslutning');
+  const bonus = M.kal.loftePoeng ? loftebonus(M, S) : 0;
+  const opp = maalt + bonus;
+  const passiv = passivStatsminister(M, S.seed, S.scenario);
   const deg = fremskriv(M, S, 80);
   const ingen = fremskriv(M, passiv, 80);
   // Historiebøkene ser både på folket og på statskassen du etterlot: fond minus gjeld om 20 år.
@@ -1445,6 +1495,9 @@ export function valgresultat(M, S) {
   const robusthetDel = Math.round((formue(deg) - formue(ingen)) / ingen.fond * 100 * M.kal.ettermale.robusthetPerProsent);
   return {
     oppslutning: opp,
+    maaling: maalt,
+    lofter: lofter(M, S),
+    loftebonus: bonus,
     gjenvalgt: opp >= M.kal.valgTerskel,
     ettermale: velferdDel + robusthetDel,
     velferdDel,
@@ -1453,6 +1506,6 @@ export function valgresultat(M, S) {
     fond: { deg: deg.fond, ingen: ingen.fond, na: S.penger.fond },
     gjeld: { deg: deg.gjeld, ingen: ingen.gjeld },
     passivOppslutning: vis(M, passiv, 'oppslutning'),
-    ...stortingsvalg(M, S, opp >= M.kal.valgTerskel),
+    ...stortingsvalg(M, S, opp >= M.kal.valgTerskel, bonus),
   };
 }

@@ -11,8 +11,8 @@ const M = lastModell();
 const N = +process.argv[2] || 200;
 const VIS = ['oppslutning', 'kjopekraft', 'ledighet', 'inflasjon', 'styringsrente', 'strompris', 'helsekoer', 'tillit', 'boligpriser'];
 
-function spill(seed, strategi) {
-  const S = nyttSpill(M, { seed });
+function spill(seed, strategi, scenario = null) {
+  const S = nyttSpill(M, { seed, scenario });
   const rad = [];
   while (!S.ferdig) {
     for (const a of S.aktive.slice().sort((p, q) => q.heat - p.heat)) {
@@ -120,7 +120,7 @@ if (klemt) console.log("  Traff taket:", hvilke);
 const vr = valgresultat(M, S);
 console.log('Valgresultat (frø 42):', vr);
 
-// Ingen ideologi skal alltid vinne: sammenlign strategier på samme frø.
+// Ingen ideologi skal alltid vinne: sammenlign strategier på samme frø, med tilfeldig startscenario.
 // Ettermælet er folkets velferd pluss statens robusthet (fond minus gjeld om 20 år).
 console.log('\nStrategi    | snitt oppslutning | gjenvalgt | ettermæle (folket + statskassen) | fond om 20 år | gjeld om 20 år');
 const STRAT = ['passiv', 'tilfeldig', 'populist', 'ansvarlig', 'gavmild', 'flink'];
@@ -129,7 +129,7 @@ for (const strat of STRAT) {
   let o = 0, g = 0, e = 0, ev = 0, er = 0, f = 0, gj = 0;
   resultat[strat] = [];
   for (let s = 1; s <= n; s++) {
-    const { S } = spill(s, strat);
+    const { S } = spill(s, strat, 'tilfeldig');
     const r = valgresultat(M, S);
     resultat[strat].push(r);
     o += r.oppslutning; g += r.gjenvalgt; e += r.ettermale; ev += r.velferdDel; er += r.robusthetDel; f += r.fond.deg; gj += r.gjeld.deg;
@@ -150,6 +150,13 @@ const dominerer = Object.entries(vinner).find(([, k]) => k >= 0.9 * n);
 if (dominerer) {
   console.log(`FEIL: «${dominerer[0]}» har best ettermæle i ${dominerer[1]} av ${n} spill. Én strategi vinner nesten alltid.`);
   process.exitCode = 1;
+}
+
+// Avspilling med startscenario skal også gi samme tilstand.
+{
+  const { S: orig } = spill(9, 'flink', 'tilfeldig');
+  const kopi = spillAv(M, { seed: orig.seed, parti: orig.parti, scenario: orig.scenario }, orig.trekk);
+  if (JSON.stringify(kopi) !== JSON.stringify(orig)) { console.log('FEIL: avspilling med scenario ga en annen tilstand.'); process.exitCode = 1; }
 }
 
 // Opposisjonen spiller selv: krav, stemmer, mistillit og regjeringsskifte.

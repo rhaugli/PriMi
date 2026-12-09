@@ -112,15 +112,16 @@ export class Spillverden {
 
   // ---------- Lobby ----------
 
-  opprett({ navn, tempo = 'dag', regjering = 'ap', plass, alleKommuner = false }) {
+  opprett({ navn, tempo = 'dag', regjering = 'ap', plass, alleKommuner = false, scenario = 'tilfeldig' }) {
     if (!TEMPO[tempo]) return { feil: 'Ukjent tempo.' };
     const M = alleKommuner ? this.modeller.alle : this.modeller.standard;
     if (!M.ting.partier.some((p) => p.id === regjering)) return { feil: 'Ukjent parti.' };
+    if (scenario !== 'tilfeldig' && !M.scenarioMap[scenario]) return { feil: 'Ukjent scenario.' };
     const aktive = this.db.prepare("SELECT COUNT(*) AS n FROM spill WHERE status != 'ferdig'").get().n;
     if (aktive >= 200) return { feil: 'Serveren er full. Prøv igjen senere.' };
     let k;
     do k = kode(6); while (this.#hentRec(k));
-    const rec = { kode: k, opprettet: this.na(), tempo, regjering, alleKommuner: !!alleKommuner, status: 'lobby', vert: null, runde: null };
+    const rec = { kode: k, opprettet: this.na(), tempo, regjering, alleKommuner: !!alleKommuner, scenario, status: 'lobby', vert: null, runde: null };
     this.#lagreRec(rec);
     const r = this.bliMed(k, { navn, plass: plass || { parti: regjering } });
     if (r.feil) { this.db.prepare('DELETE FROM spill WHERE kode = ?').run(k); return r; }
@@ -170,7 +171,7 @@ export class Spillverden {
       else mennesker.kommuner[s.plass.kommune] = true;
     }
     const parti = g.M.ting.partier.find((p) => p.id === g.rec.regjering).navn;
-    g.rec.oppsett = { seed: randomBytes(4).readUInt32LE(0), parti, mennesker };
+    g.rec.oppsett = { seed: randomBytes(4).readUInt32LE(0), parti, mennesker, scenario: g.rec.scenario || 'tilfeldig' };
     g.rec.status = 'igang';
     g.rec.runde = nyRunde(g.rec.tempo, this.na());
     g.S = motor.nyttSpill(g.M, g.rec.oppsett);
@@ -282,7 +283,7 @@ export class Spillverden {
     const meg = this.spiller(k, token);
     const r = g.rec;
     const ut = {
-      spill: { kode: r.kode, status: r.status, tempo: r.tempo, tempoNavn: TEMPO[r.tempo].navn, regjering: g.S ? motor.regjeringsParti(g.M, g.S).id : r.regjering, alleKommuner: r.alleKommuner, vert: r.vert, versjon: r.versjon },
+      spill: { kode: r.kode, status: r.status, tempo: r.tempo, tempoNavn: TEMPO[r.tempo].navn, regjering: g.S ? motor.regjeringsParti(g.M, g.S).id : r.regjering, alleKommuner: r.alleKommuner, scenario: g.S?.scenario ?? r.scenario ?? 'tilfeldig', vert: r.vert, versjon: r.versjon },
       spillere: this.#spillere(k).map(({ varsel, ...s }) => ({ ...s, klar: !!r.runde?.klar[s.id], rolle: this.rolle(g, s.plass).rolle })),
       meg: meg ? { ...meg, rolle: this.rolle(g, meg.plass) } : null,
       na: this.na(),

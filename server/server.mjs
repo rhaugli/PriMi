@@ -16,7 +16,7 @@ function modell(alle) {
   return kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), {
     saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker],
     stortinget: les('innhold/stortinget.json'), kommuner: les('innhold/kommuner.json'),
-    kommunerAlle: les('innhold/kommuner-alle.json'), alleKommuner: alle,
+    kommunerAlle: les('innhold/kommuner-alle.json'), scenarier: les('innhold/scenarier.json'), alleKommuner: alle,
   });
 }
 

@@ -1,8 +1,8 @@
 // PriMi – brukergrensesnitt. All spillogikk ligger i motor.js.
-import * as motor from './motor.js';
-import { regnHusholdning, sitat, stemmeTekst, ansiktFor } from './husholdninger.js';
-import { lovligNa } from './runde.js';
-import * as fler from './flerspiller.js';
+import * as motor from './motor.js?v=dev';
+import { regnHusholdning, sitat, stemmeTekst, ansiktFor } from './husholdninger.js?v=dev';
+import { lovligNa } from './runde.js?v=dev';
+import * as fler from './flerspiller.js?v=dev';
 
 const LAGRING = 'primi-lagring-v1';
 const LAGRING_DAGENS = 'primi-dagens-v1';
@@ -39,7 +39,7 @@ async function start() {
   try {
     const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle, scenarier, aktuelt] = await Promise.all(
       ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json', 'innhold/scenarier.json', 'innhold/aktuelt.json'].map((u) =>
-        fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
+        fetch(u + '?v=dev').then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
     data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle, scenarier, aktuelt } };
     M = modellFor(false);

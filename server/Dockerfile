@@ -3,7 +3,7 @@
 FROM node:24-alpine
 WORKDIR /app
 COPY web/motor.js web/runde.js web/
-COPY server/spill.mjs server/server.mjs server/
+COPY server/spill.mjs server/server.mjs server/dagens.mjs server/
 COPY modell/ modell/
 COPY innhold/ innhold/
 RUN mkdir /data && chown node:node /data

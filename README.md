@@ -67,12 +67,14 @@ Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en 
 | `innhold/regjering.json` | Statsrådene som sender deg saker |
 | `innhold/husholdninger.json` | Husholdningene og hva de sier |
 | `innhold/scenarier.json` | Startscenariene: verden ved start, startsaker og scenarioenes egne saker |
+| `innhold/aktuelt.json` | Aktuelle saker til Dagens utfordring, med dato. Med fra dagen etter og i tre uker |
 | `innhold/kommuner.json` | Kommunene, ordførerne og sakmalene for kommunesaker |
 | `web/motor.js` | Simuleringen. Ren logikk, kan kjøres uten nettleser. Alle handlinger går gjennom trekk (`utfor`) |
 | `web/husholdninger.js` | Regner ut lommeboka og hverdagen til husholdningene |
 | `web/runde.js` | Rundeklokken for flerspiller: måneder, frister og autopilot |
 | `web/flerspiller.js` | Nettverksdelen av flerspiller i nettleseren |
 | `server/spill.mjs`, `server/server.mjs` | Flerspillerserveren: lobby, plasser, trekk, frister, autopilot, varsler og lagring i SQLite |
+| `server/dagens.mjs` | Dagens utfordring: tar imot resultater, spiller av trekkene og regner poengene, toppliste og hva folk valgte |
 | `varsel/varsel.mjs` | Varselkontoret: sender varsler videre til ntfy.sh |
 | `innhold/kommuner-alle.json` | Alle 357 kommuner med ekte tall fra SSB: folketall, eldre, sentralitet, regnskap 2025 og eiendomsskatt |
 | `verktoy/hent-kommuner.mjs` | Henter kommunetallene fra SSB på nytt (kjør hvert år når nytt regnskap er ute) |
@@ -83,6 +85,7 @@ Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en 
 | `verktoy/opposisjon-test.mjs` | Opposisjonen spiller selv: krav, stemmer, mistillit og regjeringsskifte |
 | `verktoy/server-test.mjs` | Tester flerspillerserveren uten nett, med falsk klokke |
 | `verktoy/ordforer-test.mjs` | Ordførerne spiller selv: lobbyisme, allianser og Årets kommune, med alle kommuner |
+| `verktoy/dagens-test.mjs` | Dagens utfordring: oppsett per dato, aktuelle saker, avspilling og at ingen strategi vinner hver dag |
 | `verktoy/last.mjs` | Laster modell og innhold for verktøyene |
 | `MULTIPLAYER.md` | Flerspiller: hva som virker, og planen videre |
 
@@ -98,4 +101,15 @@ Sjekker at tallene holder seg innenfor rimelige grenser, og sammenligner strateg
 ```
 node verktoy/server-test.mjs
 ```
-Spiller et helt flerspillerspill mot serverlogikken med falsk klokke: lobby, roller, juks som skal avvises, frister, autopilot og omstart.
+Spiller et helt flerspillerspill mot serverlogikken med falsk klokke: lobby, roller, juks som skal avvises, frister, autopilot og omstart. Sjekker også innsending i Dagens utfordring.
+
+```
+node verktoy/dagens-test.mjs
+```
+Dagens utfordring: samme oppsett for samme dato, aktuelle saker fra dagen etter, avspilling og poengfordeling.
+
+## Dagens utfordring og aktuelle saker
+
+Hver dag får alle samme spill: partiet og scenarioet går på rundgang etter datoen, og de to nyeste sakene i `innhold/aktuelt.json` ligger i innboksen. Spillet varer ett år. Poengene er ettermælet pluss velgerne (3 poeng per prosentpoeng over en statsminister som ikke gjør noe). Serveren spiller av trekkene og regner poengene selv, og første innsending per nettleser og dag teller.
+
+Ny aktuell sak: legg den inn i `innhold/aktuelt.json` med dagens dato (samme format som `saker.json`, id som begynner med `akt_`) og publiser. Den kommer med fra neste dag, så utfordringen ikke endrer seg mens folk spiller den. Aktuelle saker trekkes aldri i vanlige spill, så de påvirker ikke spill som er i gang.

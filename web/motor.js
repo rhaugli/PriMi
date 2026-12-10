@@ -62,8 +62,9 @@ export function kompiler(kart, kal, innhold) {
   // Gamle saker med «sjanse» trekkes nå sammen med de tilfeldige.
   const spakMap = Object.fromEntries(spaker.map((s) => [s.id, s]));
   const saker = Object.fromEntries(innhold.saker.map((s) => [s.id, s.sjanse && !s.tilfeldig ? { ...s, tilfeldig: true, vekt: s.vekt ?? s.sjanse * 10 } : s]));
-  // Scenarioenes egne saker kommer bare inn som startsaker.
+  // Scenarioenes egne saker og de aktuelle sakene kommer bare inn som startsaker.
   for (const sak of innhold.scenarier?.saker || []) saker[sak.id] = sak;
+  const aktuelle = (innhold.aktuelt?.saker || []).map((sak) => { saker[sak.id] = sak; return { id: sak.id, dato: sak.dato }; });
   const scenarier = innhold.scenarier?.scenarier || [];
   // Kommunene. Hver sakmal blir én sak per kommune, med kommunens navn, prosjekt og beløp fylt inn.
   const kdata = innhold.kommuner || { kommuner: [], saker: [] };
@@ -87,7 +88,7 @@ export function kompiler(kart, kal, innhold) {
   }
   const kommuneMap = Object.fromEntries(kommuner.map((k) => [k.id, k]));
   return { kart, kal, ids, idx, typ, alfa, inn, fast, spaker, spakMap, visning, visningMap, saker, ting: innhold.stortinget || null, kommuner, kommuneMap, kdata, sumVekt,
-    scenarier, scenarioMap: Object.fromEntries(scenarier.map((x) => [x.id, x])),
+    scenarier, scenarioMap: Object.fromEntries(scenarier.map((x) => [x.id, x])), aktuelle,
     alleKommuner: !!innhold.alleKommuner, ssb: innhold.kommunerAlle ? { kilde: innhold.kommunerAlle.kilde, aar: innhold.kommunerAlle.aar, landet: innhold.kommunerAlle.landet } : null };
 }
 
@@ -155,7 +156,8 @@ export function erBudsjettKvartal(M, S) {
 
 // mennesker: hvem som spilles av mennesker i multiplayer, f.eks. { kommuner: { oslo: true }, partier: { frp: true } }.
 // scenario: id fra innhold/scenarier.json, «tilfeldig» (velges fra frøet) eller null (den gamle faste starten, brukes av testene).
-export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false, mennesker = null, scenario = null } = {}) {
+// dagens: Dagens utfordring, { dato, kvartaler, saker } fra dagensOppsett.
+export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', utenSaker = false, mennesker = null, scenario = null, dagens = null } = {}) {
   const n = M.ids.length;
   const k = M.kal;
   const S = {
@@ -177,6 +179,7 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
   // Scenarioet setter verden utenfor. I tillegg varierer verden litt fra spill til spill.
   const sc = scenario && M.scenarier.length ? (M.scenarioMap[scenario] || M.scenarier[seed % M.scenarier.length]) : null;
   S.scenario = sc?.id ?? null;
+  if (dagens) S.dagens = dagens;
   for (const [id, e] of Object.entries(k.eksterne)) {
     S.x[M.idx[id]] = sc ? (sc.eksterne[id] ?? e.start ?? 0) + 0.5 * e.sigma * verden(S) : e.start || 0;
   }
@@ -190,10 +193,13 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
   // Kraftinntektene kommer med etterslep. Med scenario følger de strømprisen etter innsvingen.
   if (sc) S.penger.kraftKo = kraftKo(vis(M, S, 'strompris'));
   // Startsakene: scenarioets faste saker og noen trukket fra puljen. Færre enn før, så starten er lettere å komme inn i.
+  // I Dagens utfordring kommer de aktuelle sakene først, og det trekkes færre fra puljen.
   if (sc) {
-    const pulje = sc.pulje.filter((id) => M.saker[id] && !sc.faste.includes(id));
-    S.startSaker = sc.faste.filter((id) => M.saker[id]);
-    for (let i = 0; i < sc.trekk && pulje.length; i++) S.startSaker.push(pulje.splice(Math.floor(neste(S) * pulje.length), 1)[0]);
+    const aktuelle = (dagens?.saker || []).filter((id) => M.saker[id]);
+    const pulje = sc.pulje.filter((id) => M.saker[id] && !sc.faste.includes(id) && !aktuelle.includes(id));
+    S.startSaker = [...aktuelle, ...sc.faste.filter((id) => M.saker[id] && !aktuelle.includes(id))];
+    const trekk = dagens ? Math.max(1, sc.trekk - aktuelle.length) : sc.trekk;
+    for (let i = 0; i < trekk && pulje.length; i++) S.startSaker.push(pulje.splice(Math.floor(neste(S) * pulje.length), 1)[0]);
   }
   // Juster basisverdier slik at startbildet viser ekte nøkkeltall.
   for (const v of M.visning) if (v.start !== undefined) S.base[v.id] = v.start - v.skala * S.x[v.i];
@@ -417,8 +423,8 @@ export function utsattAvstemning(M, S) {
 
 // Spill av et helt spill fra frø, parti og trekk. Gir samme tilstand som originalen.
 // hopp: hopp over trekk som ikke går lenger (multiplayer etter en ny versjon av motoren), i stedet for å stoppe.
-export function spillAv(M, { seed, parti, mennesker = null, scenario = null }, trekk, { hopp = false } = {}) {
-  const S = nyttSpill(M, { seed, parti, mennesker, scenario });
+export function spillAv(M, { seed, parti, mennesker = null, scenario = null, dagens = null }, trekk, { hopp = false } = {}) {
+  const S = nyttSpill(M, { seed, parti, mennesker, scenario, dagens });
   trekk.forEach((tr, i) => {
     const r = utfor(M, S, tr);
     if (r?.feil && !hopp) throw new Error(`Trekk ${i} (${tr.t}) ble avvist: ${r.feil}`);
@@ -515,13 +521,16 @@ export function simuler(M, S) {
   velgerSteg(M, S);
   S.kvartal++;
 
-  if (S.kvartal >= M.kal.kvartalerPerPeriode) {
+  if (S.kvartal >= kvartaler(M, S)) {
     S.ferdig = true;
   } else if (!S.utenSaker) {
     nyeSaker(M, S);
   }
   return rapport;
 }
+
+// Hvor mange kvartaler spillet varer: en hel periode, eller ett år i Dagens utfordring.
+export function kvartaler(M, S) { return S.dagens?.kvartaler ?? M.kal.kvartalerPerPeriode; }
 
 function utforHandling(M, S, h, overskrifter, hendelser) {
   const sak = M.saker[h.sak];
@@ -1444,8 +1453,8 @@ function fremskriv(M, S, kvartaler) {
 }
 
 // Kjør hele perioden uten å gjøre noe som helst, med samme frø: kontrafaktisk sammenligning.
-export function passivStatsminister(M, seed, scenario = null) {
-  const S = nyttSpill(M, { seed, parti: 'Ingen', scenario });
+export function passivStatsminister(M, seed, scenario = null, dagens = null) {
+  const S = nyttSpill(M, { seed, parti: 'Ingen', scenario, dagens });
   while (!S.ferdig) simuler(M, S);
   return S;
 }
@@ -1486,7 +1495,7 @@ export function valgresultat(M, S) {
   const maalt = vis(M, S, 'oppslutning');
   const bonus = M.kal.loftePoeng ? loftebonus(M, S) : 0;
   const opp = maalt + bonus;
-  const passiv = passivStatsminister(M, S.seed, S.scenario);
+  const passiv = passivStatsminister(M, S.seed, S.scenario, S.dagens);
   const deg = fremskriv(M, S, 80);
   const ingen = fremskriv(M, passiv, 80);
   // Historiebøkene ser både på folket og på statskassen du etterlot: fond minus gjeld om 20 år.
@@ -1508,4 +1517,54 @@ export function valgresultat(M, S) {
     passivOppslutning: vis(M, passiv, 'oppslutning'),
     ...stortingsvalg(M, S, opp >= M.kal.valgTerskel, bonus),
   };
+}
+
+// ---------- Dagens utfordring ----------
+// Samme spill for alle samme dag: frø, parti og scenario følger datoen. Ett år (fire kvartaler, to budsjetter og KS),
+// med de nyeste aktuelle sakene (innhold/aktuelt.json) i innboksen. En sak er med fra dagen etter datoen sin og i tre uker,
+// så en ny sak ikke endrer utfordringen mens folk spiller den.
+export const DAGENS_KVARTALER = 4;
+const DAG_MS = 864e5;
+
+// Datoen i Norge, «2026-12-10». Dagen skifter ved midnatt norsk tid, uansett hvor spilleren eller serveren er.
+export function dagensDato(ms = Date.now()) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo' }).format(ms);
+}
+const dagNr = (dato) => Math.round(Date.parse(dato + 'T12:00:00Z') / DAG_MS);
+
+export function dagensOppsett(M, dato) {
+  let h = 0x811c9dc5;
+  for (const c of 'primi-dagens-' + dato) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  const dag = dagNr(dato);
+  // Partiet og scenarioet går på rundgang, så to dager etter hverandre aldri er like.
+  const parti = M.ting.partier[dag % M.ting.partier.length];
+  const scenario = M.scenarier[dag % M.scenarier.length];
+  const saker = M.aktuelle
+    .filter((a) => dagNr(a.dato) < dag && dag - dagNr(a.dato) <= 21)
+    .sort((a, b) => b.dato.localeCompare(a.dato))
+    .slice(0, 2).map((a) => a.id);
+  return { seed: h >>> 0, parti: parti.navn, scenario: scenario?.id ?? null, dagens: { dato, kvartaler: DAGENS_KVARTALER, saker } };
+}
+
+// Poengene: historiebøkenes dom (ettermælet) pluss velgerne (oppslutning mot en statsminister som ikke gjorde noe).
+export function dagensResultat(M, S) {
+  const v = valgresultat(M, S);
+  const velgere = Math.round((v.oppslutning - v.passivOppslutning) * M.kal.dagens.poengPerProsent);
+  return { poeng: v.ettermale + velgere, ettermale: v.ettermale, velgere, oppslutning: v.oppslutning, passivOppslutning: v.passivOppslutning, valg: v };
+}
+
+// Hva spilleren valgte i hver sak (første beslutning som ble gjennomført), lest fra trekkene.
+// «ignorert» for startsaker som aldri ble tatt.
+export function dagensValg(S) {
+  const ko = {}, valgt = {};
+  for (const tr of S.trekk || []) {
+    if (tr.t === 'velg') ko[tr.sak] = tr.valg;
+    else if (tr.t === 'angre') delete ko[tr.sak];
+    else if (tr.t === 'simuler') {
+      for (const [sak, v] of Object.entries(ko)) valgt[sak] ??= v.startsWith('del:') ? 'delegert' : v;
+      for (const k of Object.keys(ko)) delete ko[k];
+    }
+  }
+  for (const id of S.startSaker || []) valgt[id] ??= 'ignorert';
+  return valgt;
 }

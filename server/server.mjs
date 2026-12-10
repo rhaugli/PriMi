@@ -6,17 +6,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { kompiler } from '../web/motor.js';
 import { Spillverden } from './spill.mjs';
+import { Dagens } from './dagens.mjs';
 
 const PORT = +process.env.PORT || 8081;
 const DB = process.env.PRIMI_DB || new URL('../data/primi.db', import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const MAKS_BODY = 4096;
+const MAKS_BODY_DAGENS = 32768; // hele årets trekk i Dagens utfordring
 
 const les = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
 function modell(alle) {
   return kompiler(les('modell/arsakskart.json'), les('modell/kalibrering.json'), {
     saker: [...les('innhold/saker.json').saker, ...les('innhold/saker-tilfeldige.json').saker],
     stortinget: les('innhold/stortinget.json'), kommuner: les('innhold/kommuner.json'),
-    kommunerAlle: les('innhold/kommuner-alle.json'), scenarier: les('innhold/scenarier.json'), alleKommuner: alle,
+    kommunerAlle: les('innhold/kommuner-alle.json'), scenarier: les('innhold/scenarier.json'), aktuelt: les('innhold/aktuelt.json'), alleKommuner: alle,
   });
 }
 
@@ -35,6 +37,7 @@ function varsle(emne, tekst, kode) {
 const db = new DatabaseSync(DB);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 2000;');
 const verden = new Spillverden(db, { standard: modell(false), alle: modell(true) }, () => Date.now(), varsle);
+const dagens = new Dagens(db, verden.modeller.standard);
 
 // Enkel fartsgrense per klient: 120 forespørsler i minuttet, 10 nye spill i timen.
 const bøtter = new Map();
@@ -54,14 +57,14 @@ function svar(res, kode, data) {
   res.end(body);
 }
 
-function lesBody(req) {
+function lesBody(req, maks = MAKS_BODY) {
   return new Promise((ok, feil) => {
     let n = 0;
     const deler = [];
     // For store forespørsler leses ferdig og kastes, så klienten får et ordentlig svar.
-    req.on('data', (d) => { n += d.length; if (n <= MAKS_BODY) deler.push(d); });
-    req.on('end', () => { if (n > MAKS_BODY) feil(new Error('for stor')); });
-    req.on('end', () => { if (n > MAKS_BODY) return; try { ok(n ? JSON.parse(Buffer.concat(deler).toString('utf8')) : {}); } catch { feil(new Error('ugyldig JSON')); } });
+    req.on('data', (d) => { n += d.length; if (n <= maks) deler.push(d); });
+    req.on('end', () => { if (n > maks) feil(new Error('for stor')); });
+    req.on('end', () => { if (n > maks) return; try { ok(n ? JSON.parse(Buffer.concat(deler).toString('utf8')) : {}); } catch { feil(new Error('ugyldig JSON')); } });
     req.on('error', feil);
   });
 }
@@ -75,6 +78,19 @@ const server = createServer(async (req, res) => {
     const del = url.pathname.split('/').filter(Boolean); // ['api', 'spill', KODE, handling]
     if (del[0] !== 'api') return svar(res, 404, { feil: 'Finnes ikke.' });
     if (del[1] === 'helse') return svar(res, 200, { ok: true });
+    // Dagens utfordring: POST /api/dagens sender inn et resultat, GET /api/dagens/DATO?id=… viser hvordan det gikk.
+    if (del[1] === 'dagens') {
+      if (req.method === 'POST' && del.length === 2) {
+        if (forMange('dagens:' + klient, 30, 3600e3)) return svar(res, 429, { feil: 'For mange innsendinger. Vent litt.' });
+        const r = dagens.send(await lesBody(req, MAKS_BODY_DAGENS));
+        return svar(res, r.feil ? 400 : 200, r);
+      }
+      if (req.method === 'GET' && del.length === 3) {
+        const r = dagens.status(del[2], url.searchParams.get('id'));
+        return svar(res, r.feil ? 400 : 200, r);
+      }
+      return svar(res, 405, { feil: 'Ikke tillatt.' });
+    }
     if (del[1] !== 'spill') return svar(res, 404, { feil: 'Finnes ikke.' });
 
     if (req.method === 'POST' && del.length === 2) {
@@ -116,7 +132,7 @@ const server = createServer(async (req, res) => {
 
 // Klokken: sjekk fristene hvert femte sekund. Rydd gamle spill en gang i døgnet.
 setInterval(() => { try { verden.tikkAlle(); } catch (e) { console.error('Klokken:', e); } }, 5000);
-setInterval(() => { try { verden.rydd(); } catch (e) { console.error('Rydding:', e); } }, 24 * 3600e3);
+setInterval(() => { try { verden.rydd(); dagens.rydd(); } catch (e) { console.error('Rydding:', e); } }, 24 * 3600e3);
 
 server.requestTimeout = 10e3;
 server.headersTimeout = 10e3;

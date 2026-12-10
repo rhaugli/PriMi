@@ -1,0 +1,54 @@
+{
+  "beskrivelse": "Aktuelle saker til Dagens utfordring. Hver sak har en dato, og den kommer med i utfordringen fra dagen etter (så dagens spill ikke endrer seg mens folk spiller det), og i tre uker. De to nyeste brukes. Sakene trekkes aldri i vanlige spill, så nye saker her endrer ikke spill som er i gang. Ellers samme format som saker.json.",
+  "saker": [
+    {
+      "id": "akt_kulde", "dato": "2026-12-08", "avsender": "energi", "tittel": "Kuldeknekk: strømprisen tredobles før jul", "heat": 3, "vekst": 0.5,
+      "tekst": "Minus 20 på Østlandet og tomme magasiner i sør. Strømprisen er tredoblet på en uke, og NRK viser pensjonister som sitter med ullteppe i stua. Opposisjonen vil ha ekstra støtte før jul.",
+      "ignorert": [{ "var": "opplevd_okonomi", "v": -0.3, "q": 1 }, { "var": "mediestorm", "v": 0.4, "q": 1 }],
+      "utlop": { "kvartaler": 2, "valg": "c" },
+      "valg": [
+        { "id": "a", "tekst": "Ekstra strømstøtte i vinter", "beskrivelse": "Staten tar en større del av regningen de neste to kvartalene. Alle får, også de som ikke trenger det.", "kapital": 1,
+          "effekter": [{ "var": "boutgifter", "v": -0.8, "q": 2 }, { "var": "opplevd_okonomi", "v": 0.4, "q": 2 }, { "var": "stromforbruk", "v": 0.2, "q": 2 }], "kostAar": 12, "kostQ": 2,
+          "overskrift": "Ekstra strømstøtte: – Ingen skal fryse i jula" },
+        { "id": "b", "tekst": "Bostøtte til dem som sliter, og spar strøm", "beskrivelse": "Målrettet hjelp til lavinntektsfamilier og pensjonister, og en kampanje for å spare strøm. Billigere, men mange føler seg glemt.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "fattigdom", "v": -0.2, "q": 4 }, { "var": "opplevd_rettferd", "v": 0.3, "q": 4 }, { "var": "stromforbruk", "v": -0.2, "q": 4 }, { "var": "opplevd_okonomi", "v": 0.1, "q": 2 }], "kostAar": 3, "kostQ": 2,
+          "overskrift": "Målrettet strømhjelp. Middelklassen må klare seg selv" },
+        { "id": "c", "tekst": "Ikke noe ekstra: ordningen virker", "beskrivelse": "Strømstøtten som finnes, tar allerede toppen. Mer støtte holder bare forbruket oppe.", "kapital": 0,
+          "effekter": [{ "var": "opplevd_okonomi", "v": -0.4, "q": 2 }, { "var": "mediestorm", "v": 0.4, "q": 1 }],
+          "overskrift": "Regjeringen sier nei til mer strømstøtte: – Kaldt" }
+      ]
+    },
+    {
+      "id": "akt_julemat", "dato": "2026-12-06", "avsender": "landbruk", "tittel": "Julematen 12 % dyrere enn i fjor", "heat": 2, "vekst": 0.4,
+      "tekst": "Ribbe, pinnekjøtt og mandariner: julehandelen har aldri vært dyrere. De tre kjedene tjener mer enn noen gang, og Forbrukerrådet krever at staten griper inn.",
+      "ignorert": [{ "var": "opplevd_okonomi", "v": -0.2, "q": 1 }, { "var": "opplevd_rettferd", "v": -0.2, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Kutt matmomsen midlertidig", "beskrivelse": "Lavere moms på mat ut neste år. Merkes i butikken med en gang, men kjedene kan ta en del av kuttet selv.", "kapital": 1,
+          "effekter": [{ "var": "matpris", "v": -0.3, "q": 4 }, { "var": "opplevd_okonomi", "v": 0.3, "q": 4 }], "kostAar": 6, "kostQ": 4,
+          "overskrift": "Matmomsen kuttes: – Billigere ribbe i år" },
+        { "id": "b", "tekst": "Konkurransetilsynet får nye muskler", "beskrivelse": "Strengere regler for innkjøpspriser og etablering av nye kjeder. Virker sakte, men varig.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "matpris", "v": -0.2, "q": -1, "etter": 2 }, { "var": "opplevd_rettferd", "v": 0.2, "q": 4 }], "engangs": 0.3,
+          "overskrift": "Regjeringen går løs på matkjedene" },
+        { "id": "c", "tekst": "Matprisene settes på verdensmarkedet", "beskrivelse": "Staten kan ikke styre prisen på mandariner. Folk får handle smart.", "kapital": 0,
+          "effekter": [{ "var": "opplevd_okonomi", "v": -0.3, "q": 2 }, { "var": "protestparti", "v": 0.2, "q": 4 }],
+          "overskrift": "– Handle smart, sier statsministeren. Folk raser" }
+      ]
+    },
+    {
+      "id": "akt_vinterkaos", "dato": "2026-12-04", "avsender": "samferdsel", "tittel": "Vinterkaos: E6 stengt, fergene står", "heat": 2, "vekst": 0.4,
+      "tekst": "Snøstorm i Trøndelag og Nordland. E6 er stengt i to døgn, fergene står, og vogntog står fast i grøfta. Ordførerne sier brøytingen er kuttet til beinet.",
+      "ignorert": [{ "var": "tillit", "v": -0.1, "q": 1 }, { "var": "mediestorm", "v": 0.3, "q": 1 }],
+      "valg": [
+        { "id": "a", "tekst": "Krisepenger til brøyting og vedlikehold", "beskrivelse": "3 milliarder ekstra til veiene i vinter. Bedre veier, men ingen varig endring.", "kapital": 1,
+          "effekter": [{ "var": "etterslep", "v": -0.2, "q": 8 }, { "var": "ulykker", "v": -0.2, "q": 4 }, { "var": "trygghet", "v": 0.2, "q": 2 }], "engangs": 3,
+          "overskrift": "Krisemilliarder til vinterveiene" },
+        { "id": "b", "tekst": "Granskning av vinterberedskapen", "beskrivelse": "En uavhengig granskning, og nye krav til brøytekontraktene. Billig, men det tar tid.", "kapital": 1, "standard": true,
+          "effekter": [{ "var": "beredskap", "v": 0.2, "q": -1, "etter": 2 }, { "var": "tillit", "v": 0.1, "q": 2 }], "engangs": 0.2,
+          "overskrift": "Vinterkaoset skal granskes" },
+        { "id": "c", "tekst": "Det er vinter i Norge", "beskrivelse": "Snø skjer. Vegvesenet gjør så godt de kan.", "kapital": 0,
+          "effekter": [{ "var": "tillit", "v": -0.2, "q": 2 }, { "var": "mediestorm", "v": 0.3, "q": 1 }],
+          "overskrift": "– Det er vinter i Norge, sier regjeringen. Nordland koker" }
+      ]
+    }
+  ]
+}

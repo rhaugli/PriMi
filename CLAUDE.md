@@ -15,7 +15,7 @@ node verktoy/test-motor.mjs
 node verktoy/server-test.mjs
 ```
 
-Andre verktøy i `verktoy/`: `opposisjon-test.mjs`, `ordforer-test.mjs`, `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`, `husholdning-test.mjs`, `kommune-test.mjs`, `hent-kommuner.mjs` (henter SSB-tallene på nytt). Flerspiller: MULTIPLAYER.md. Lokal server: `node verktoy/server.mjs` (port 8080, bare filer). Flerspillerserveren er `node server/server.mjs` (port 8081, bak nginx på /api/).
+Andre verktøy i `verktoy/`: `opposisjon-test.mjs`, `ordforer-test.mjs`, `innboks-test.mjs`, `ting-test.mjs`, `budsjett-effekt.mjs`, `husholdning-test.mjs`, `kommune-test.mjs`, `dagens-test.mjs`, `hent-kommuner.mjs` (henter SSB-tallene på nytt). Flerspiller: MULTIPLAYER.md. Aktuelle saker til Dagens utfordring legges i `innhold/aktuelt.json` (se README). Lokal server: `node verktoy/server.mjs` (port 8080, bare filer). Flerspillerserveren er `node server/server.mjs` (port 8081, bak nginx på /api/).
 
 ## Publisering
 

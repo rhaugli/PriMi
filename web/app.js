@@ -5,6 +5,7 @@ import { lovligNa } from './runde.js';
 import * as fler from './flerspiller.js';
 
 const LAGRING = 'primi-lagring-v1';
+const LAGRING_DAGENS = 'primi-dagens-v1';
 const PARTIER = ['Arbeiderpartiet', 'Høyre', 'Fremskrittspartiet', 'Senterpartiet', 'SV', 'Rødt', 'Venstre', 'KrF', 'MDG'];
 const HEAT = ['🕯️', '🕯️', '⚠️', '🔥'];
 
@@ -36,11 +37,11 @@ const navn = (id) => M.kart.variabler[M.idx[id]]?.navn ?? id;
 
 async function start() {
   try {
-    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle, scenarier] = await Promise.all(
-      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json', 'innhold/scenarier.json'].map((u) =>
+    const [kart, kal, faste, tilfeldige, regjering, stortinget, husholdninger, kommuner, kommunerAlle, scenarier, aktuelt] = await Promise.all(
+      ['modell/arsakskart.json', 'modell/kalibrering.json', 'innhold/saker.json', 'innhold/saker-tilfeldige.json', 'innhold/regjering.json', 'innhold/stortinget.json', 'innhold/husholdninger.json', 'innhold/kommuner.json', 'innhold/kommuner-alle.json', 'innhold/scenarier.json', 'innhold/aktuelt.json'].map((u) =>
         fetch(u).then((r) => { if (!r.ok) throw new Error(`${u} (${r.status})`); return r.json(); })),
     );
-    data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle, scenarier } };
+    data = { kart, kal, innhold: { saker: [...faste.saker, ...tilfeldige.saker], stortinget, kommuner, kommunerAlle, scenarier, aktuelt } };
     M = modellFor(false);
     R = regjering;
     H = husholdninger;
@@ -54,6 +55,7 @@ async function start() {
   // En invitasjonslenke ser slik ut: …/#spill=KODE
   const invitasjon = location.hash.match(/^#spill=([A-Za-z0-9]{6})$/);
   if (invitasjon) return aapneFlerspill(invitasjon[1].toUpperCase());
+  if (location.hash === '#dagens') return startDagens();
   S = hent();
   // #demo starter et ferdig spill uten lagring, nyttig for å vise frem og for skjermbilder.
   if (location.hash.startsWith('#demo')) { demo = true; S = motor.nyttSpill(M, { parti: 'KrF', seed: 42 }); }
@@ -76,7 +78,10 @@ function trekk(tr) {
 
 function lagre() {
   if (demo || mp) return;
-  try { localStorage.setItem(LAGRING, JSON.stringify(S)); } catch { /* privat modus: spillet virker, men lagres ikke */ }
+  try {
+    if (S.dagens) localStorage.setItem(LAGRING_DAGENS, JSON.stringify({ S, svar: dagensSvar }));
+    else localStorage.setItem(LAGRING, JSON.stringify(S));
+  } catch { /* privat modus: spillet virker, men lagres ikke */ }
 }
 function hent() {
   try {
@@ -104,12 +109,12 @@ function tegn() {
 
 function tegnTopp() {
   if (mp) return tegnToppFler();
-  $('#avslutt').textContent = S.ferdig ? 'Til valgnatten →' : 'Avslutt kvartal →';
+  $('#avslutt').textContent = S.ferdig ? sluttTekst() : 'Avslutt kvartal →';
   const ko = motor.koSummer(M, S);
   const plasser = M.kal.kalender.plasser;
   $('#kvartal').textContent = motor.kvartalEtikett(M, S.kvartal);
   const sc = M.scenarioMap[S.scenario];
-  $('#parti').textContent = `${S.parti}${sc ? ` · ${sc.ikon} ${sc.navn}` : ''} · kvartal ${S.kvartal + 1} av ${M.kal.kvartalerPerPeriode}`;
+  $('#parti').textContent = `${S.dagens ? '🗓️ Dagens · ' : ''}${S.parti}${sc ? ` · ${sc.ikon} ${sc.navn}` : ''} · kvartal ${Math.min(S.kvartal + 1, motor.kvartaler(M, S))} av ${motor.kvartaler(M, S)}`;
   let prikker = '';
   for (let i = 0; i < Math.max(plasser, ko.kalender); i++) {
     prikker += i < ko.kalender ? (i >= plasser ? '<span class="over">●</span>' : '●') : '○';
@@ -161,7 +166,7 @@ function tegnInnboks() {
     const st = koStatus(a.id);
     return `<button class="sak${st ? ' valgt' : ''}" type="button" data-sak="${a.id}">
       <span class="heat" aria-label="Hastegrad ${Math.floor(a.heat)}">${HEAT[Math.floor(a.heat)]}</span>
-      <span class="tittel">${esc(sak.tittel)}${a.tilbake ? ' <span class="brikke">tilbake</span>' : ''}${a.alder === 0 && !a.tilbake && S.kvartal > 0 ? ' <span class="brikke ny">ny</span>' : ''}</span>
+      <span class="tittel">${sak.dato ? '<span class="brikke aktuelt">📰 aktuelt</span> ' : ''}${esc(sak.tittel)}${a.tilbake ? ' <span class="brikke">tilbake</span>' : ''}${a.alder === 0 && !a.tilbake && S.kvartal > 0 ? ' <span class="brikke ny">ny</span>' : ''}</span>
       <span class="fra">${ansikt(avsender(a.id))}${esc(avsender(a.id).tittel)}</span>
       <span class="ingress">${esc(sak.tekst)}</span>
       ${st ? `<span class="status">${esc(st)}</span>` : ''}</button>`;
@@ -431,6 +436,7 @@ function visSak(id) {
   aapneArk(`
     <div class="ark-topp"><h2>${HEAT[Math.floor(a.heat)]} ${esc(sak.tittel)}</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
     <div class="replikk">${ansikt(avsender(id), true)}<div><b>${esc(avsender(id).navn)}</b><span>${esc(avsender(id).tittel)}</span></div></div>
+    ${sak.dato ? `<p class="aktuelt-linje">📰 Aktuell sak · ${esc(datoTekst(sak.dato))}</p>` : ''}
     <p>${esc(sak.tekst)}</p>
     ${sak.utlop ? `<p class="frist">⏳ Hvis du ikke bestemmer deg, avgjøres saken av andre om ${Math.max(1, sak.utlop.kvartaler - a.alder)} kvartal.</p>` : ''}
     ${a.merknad ? `<p class="merknad">${esc(a.merknad)}</p>` : ''}
@@ -748,7 +754,7 @@ function visAvis(rapport) {
       ${Math.abs(r.stromtiltak) > 0.05 ? `Strømtiltakene ${r.stromtiltak > 0 ? 'kostet' : 'tjente'} ${mrd(Math.abs(r.stromtiltak))} kr.` : ''} Du fikk ${rapport.pafyll} nye poeng politisk kapital.</p>
     <p class="seksjon-tittel">Rådgiverens notat</p>
     <p class="notat">${esc(rapport.notat)}</p>
-    <button class="hoved" type="button" data-videre>${S.ferdig ? 'Til valgnatten →' : `Videre til ${esc(motor.kvartalEtikett(M, S.kvartal))} →`}</button>`);
+    <button class="hoved" type="button" data-videre>${S.ferdig ? sluttTekst() : `Videre til ${esc(motor.kvartalEtikett(M, S.kvartal))} →`}</button>`);
 }
 
 function visValg() {
@@ -812,6 +818,8 @@ function visStart(kanAvbryte = false, parti = null) {
   aapneArk(`
     <div class="ark-topp"><h2>PriMi</h2>${kanAvbryte ? '<button class="lukk" type="button" data-lukk aria-label="Lukk">×</button>' : ''}</div>
     <p class="undertittel">Det er lett å styre et land. Helt til noen må betale regningen.</p>
+    ${dagensKort()}
+    <p class="seksjon-tittel">Eller en hel periode</p>
     <ul class="regler">
       <li>Du er statsminister i <b>16 kvartaler</b>. Deretter er det valg, og du trenger <b>${M.kal.valgTerskel} %</b>.</li>
       <li>Hvert kvartal har du <b>${M.kal.kalender.plasser} plasser</b> i kalenderen. Sakene du ikke tar, må delegeres eller ignoreres.</li>
@@ -826,7 +834,7 @@ function visStart(kanAvbryte = false, parti = null) {
       <select id="parti-valg">${PARTIER.map((p) => `<option${p === parti ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     ${scenarioValg(startScenario)}
     <label class="avkrysning"><input type="checkbox" id="alle-kommuner"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner, med ekte regnskap fra SSB (ellers 13)</label>
-    <p class="noyt" style="font-size:13px">Versjon 0.6. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.7. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>`);
 }
@@ -865,9 +873,17 @@ function visMeny() {
       ${varselHtml()}
       <button class="sekundaer" type="button" data-forlat>Tilbake til ditt eget spill</button>`);
   }
+  if (S?.dagens) {
+    return aapneArk(`
+      <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+      <p>Du spiller Dagens utfordring for ${esc(datoTekst(S.dagens.dato))}. Den lagres for seg, så det vanlige spillet ditt ligger urørt.</p>
+      ${S.ferdig ? '<button class="hoved" type="button" data-dagens-resultat>Se resultatet</button>' : ''}
+      <button class="sekundaer" type="button" data-dagens-forlat>Tilbake til ditt eget spill</button>`);
+  }
   aapneArk(`
     <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
     <p>Spillet lagres automatisk i denne nettleseren.</p>
+    ${dagensKort()}
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>
     <button class="sekundaer" type="button" data-bekreft-nytt>Start ny periode</button>
     <div id="bekreft" hidden class="banner">Sikker? Nåværende spill blir slettet.
@@ -965,7 +981,7 @@ function bindHendelser() {
   });
 
   $('#avslutt').addEventListener('click', () => {
-    if (S.ferdig) return visValg();
+    if (S.ferdig) return slutt();
     if (mp) return klar();
     const rapport = trekk({ t: 'simuler' });
     tegn();
@@ -999,7 +1015,12 @@ function bindHendelser() {
     }
     const angre = t.closest('[data-angre]');
     if (angre) { trekk({ t: 'angre', sak: angre.dataset.angre }); lukkArk(); tegn(); return; }
-    if (t.closest('[data-videre]')) { if (S.ferdig) visValg(); else lukkArk(); return; }
+    if (t.closest('[data-videre]')) { if (S.ferdig) slutt(); else lukkArk(); return; }
+    if (t.closest('[data-dagens]')) return startDagens();
+    if (t.closest('[data-dagens-forlat]')) return forlatDagens();
+    if (t.closest('[data-dagens-resultat]')) return visDagensResultat();
+    if (t.closest('[data-dagens-send]')) return sendDagens();
+    if (t.closest('[data-dagens-del]')) return delDagens();
     if (t.closest('[data-bekreft-nytt]')) { $('#bekreft').hidden = false; return; }
     if (t.closest('[data-nytt]')) { if (mp) return forlatFlerspill(); visStart(); return; }
     const scv = t.closest('[data-scenario]');
@@ -1023,6 +1044,160 @@ function bindHendelser() {
     });
   });
   document.addEventListener('visibilitychange', () => { if (mp && document.visibilityState === 'visible') synk(); });
+}
+
+// ---------- Dagens utfordring ----------
+// Samme spill for alle samme dag, ett år langt. Resultatet sendes til serveren, som spiller av trekkene og regner
+// poengene selv, og svarer med hvordan de andre gjorde det. Spillet lagres for seg (LAGRING_DAGENS).
+
+let dagensSvar = null;
+const sluttTekst = () => (S.dagens ? 'Se dagens resultat →' : 'Til valgnatten →');
+const slutt = () => (S.dagens ? visDagensResultat() : visValg());
+const MANED = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+const datoTekst = (d) => `${+d.slice(8, 10)}. ${MANED[+d.slice(5, 7) - 1]}`;
+
+// En tilfeldig id per nettleser, så serveren vet hvilket resultat som er ditt. Ikke noe mer.
+function klientId() {
+  try {
+    let id = localStorage.getItem('primi-id');
+    if (!id) { id = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('primi-id', id); }
+    return id;
+  } catch { return 'anonym-' + Math.random().toString(36).slice(2, 12); }
+}
+
+function lesDagens() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LAGRING_DAGENS));
+    if (!d?.S?.dagens || d.S.dagens.dato !== motor.dagensDato() || d.S.versjon !== motor.VERSJON) return null;
+    return { S: motor.migrer(M, d.S), svar: d.svar || null };
+  } catch { return null; }
+}
+
+function dagensKort() {
+  if (!M?.scenarier.length) return '';
+  const o = motor.dagensOppsett(modellFor(false), motor.dagensDato());
+  const sc = M.scenarioMap[o.scenario];
+  const lagret = lesDagens();
+  const status = lagret?.S.ferdig ? (lagret.svar?.meg ? ` · du fikk ${lagret.svar.meg.poeng} poeng` : ' · ferdig') : lagret ? ` · kvartal ${lagret.S.kvartal + 1} av 4` : '';
+  return `<button class="dagens-kort" type="button" data-dagens>
+    <span class="dagens-ikon">🗓️</span>
+    <span><b>Dagens utfordring · ${esc(datoTekst(o.dagens.dato))}</b>
+      <span>${sc ? `${sc.ikon} ${esc(sc.navn)} · ` : ''}${esc(o.parti)} · ett år${esc(status)}</span>
+      <small>Samme spill for alle i dag. Etterpå ser du hva de andre valgte.</small></span></button>`;
+}
+
+function startDagens() {
+  if (location.hash === '#dagens') history.replaceState(null, '', location.pathname);
+  M = modellFor(false);
+  const lagret = lesDagens();
+  if (lagret) ({ S, svar: dagensSvar } = lagret);
+  else { S = motor.nyttSpill(M, motor.dagensOppsett(M, motor.dagensDato())); dagensSvar = null; lagre(); }
+  fane = 'innboks';
+  lukkArk(); tegn();
+  if (S.ferdig) return visDagensResultat();
+  if (!lagret) visDagensIntro();
+}
+
+function forlatDagens() {
+  dagensSvar = null;
+  S = hent();
+  fane = 'innboks';
+  if (!S) { M = modellFor(false); S = null; return visStart(); }
+  lukkArk(); tegn();
+}
+
+function visDagensIntro() {
+  const sc = M.scenarioMap[S.scenario];
+  const aktuelle = S.dagens.saker.filter((id) => M.saker[id]);
+  aapneArk(`
+    <div class="ark-topp"><h2>🗓️ Dagens utfordring</h2></div>
+    <p class="undertittel">${esc(datoTekst(S.dagens.dato))} · ${esc(S.parti)}${sc ? ` · ${sc.ikon} ${esc(sc.navn)}` : ''}</p>
+    <ul class="regler">
+      <li>Alle som spiller i dag, får <b>samme land, samme parti og samme saker</b>.</li>
+      <li>Du har <b>ett år</b>: fire kvartaler, to budsjetter og ett KS-oppgjør.</li>
+      <li>Poengene er historiebøkenes dom (hvordan landet har det om 20 år) pluss velgerne (hvor mange flere som stemmer på dere enn om du ikke hadde gjort noe).</li>
+      <li>Etterpå ser du hvordan du gjorde det mot de andre, og hva de valgte.</li>
+    </ul>
+    ${sc ? `<p>${esc(sc.tekst)}</p>` : ''}
+    ${aktuelle.length ? `<p class="seksjon-tittel">📰 Aktuelt i innboksen</p><ul class="regler">${aktuelle.map((id) => `<li>${esc(M.saker[id].tittel)}</li>`).join('')}</ul>` : ''}
+    ${lofteHtml()}
+    <button class="hoved" type="button" data-lukk>Til kontoret</button>`);
+}
+
+function visDagensResultat() {
+  const r = motor.dagensResultat(M, S);
+  const sc = M.scenarioMap[S.scenario];
+  const klasse = (v) => (v > 0 ? 'opp' : v < 0 ? 'ned' : 'noyt');
+  const fortegn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`;
+  aapneArk(`
+    <div class="ark-topp"><h2>🗓️ Dagens resultat</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
+    <p class="undertittel">${esc(datoTekst(S.dagens.dato))} · ${esc(S.parti)}${sc ? ` · ${sc.ikon} ${esc(sc.navn)}` : ''}</p>
+    <div class="stor-tall ${klasse(r.poeng)}">${fortegn(r.poeng)} poeng</div>
+    <div class="sammenlign">
+      <span>Historiebøkene<br><small class="noyt">landet om 20 år, mot å ikke gjøre noe</small></span><b class="${klasse(r.ettermale)}">${fortegn(r.ettermale)}</b><span></span>
+      <span>Velgerne<br><small class="noyt">${nb(r.oppslutning, 1)} % mot ${nb(r.passivOppslutning, 1)} % uten å gjøre noe</small></span><b class="${klasse(r.velgere)}">${fortegn(r.velgere)}</b><span></span>
+    </div>
+    <div id="dagens-andre">${dagensAndreHtml()}</div>
+    <button class="sekundaer" type="button" data-dagens-del>Del resultatet</button>
+    <button class="sekundaer" type="button" data-dagens-forlat>Tilbake til ditt eget spill</button>`);
+  // Hent ferske tall: flere kan ha spilt siden sist.
+  if (dagensSvar) fler.hentDagens(S.dagens.dato, klientId()).then((st) => { if (!st.feil && S?.dagens) { dagensSvar = st; lagre(); oppdaterAndre(); } });
+}
+
+function oppdaterAndre() {
+  const el = document.getElementById('dagens-andre');
+  if (el) el.innerHTML = dagensAndreHtml();
+}
+
+let dagensFeil = null, dagensSender = false;
+function dagensAndreHtml() {
+  const st = dagensSvar;
+  if (!st?.meg) {
+    const navn = (() => { try { return localStorage.getItem('primi-navn') || ''; } catch { return ''; } })();
+    return `<p class="seksjon-tittel">Hvordan gjorde de andre det?</p>
+      <div class="skjema"><label for="dagens-navn">Navnet ditt på topplisten</label><input id="dagens-navn" maxlength="30" value="${esc(navn)}" placeholder="Anonym"></div>
+      ${dagensFeil ? `<p class="ned">${esc(dagensFeil)}</p>` : ''}
+      <button class="hoved" type="button" data-dagens-send ${dagensSender ? 'disabled' : ''}>${dagensSender ? 'Sender …' : 'Send inn og se de andre'}</button>`;
+  }
+  const m = st.meg;
+  const andel = m.bedreEnn === null ? '' : ` Bedre enn ${Math.round(m.bedreEnn * 100)} % av de andre.`;
+  const valgNavn = (sak, v) => (v === 'ignorert' ? 'Lot den ligge' : v === 'delegert' ? 'Delegerte' : M.saker[sak]?.valg.find((o) => o.id === v)?.tekst ?? v);
+  const saker = (S.startSaker || []).filter((id) => st.valg[id]).map((id) => {
+    const tall = st.valg[id];
+    const sum = Object.values(tall).reduce((a, b) => a + b, 0);
+    const rader = Object.entries(tall).sort((a, b) => b[1] - a[1]).map(([v, n]) => `<div class="fordeling${m.valg[id] === v ? ' min' : ''}">
+      <span>${esc(valgNavn(id, v))}${m.valg[id] === v ? ' <small>(deg)</small>' : ''}</span><b>${Math.round(n / sum * 100)} %</b>
+      <span class="vbar"><i style="width:${Math.round(n / sum * 100)}%"></i></span></div>`).join('');
+    return `<div class="fordelinger"><b>${M.saker[id].dato ? '📰 ' : ''}${esc(M.saker[id].tittel)}</b>${rader}</div>`;
+  }).join('');
+  return `<p class="seksjon-tittel">Du mot de andre</p>
+    <p><b>Nr. ${m.plass} av ${st.antall}.</b>${andel} Snittet i dag er ${st.snitt} poeng.</p>
+    <ol class="toppliste">${st.topp.map((t) => `<li class="${t.meg ? 'min' : ''}"><span>${t.plass}.</span><span>${esc(t.navn)}</span><b>${t.poeng}</b></li>`).join('')}</ol>
+    ${saker ? `<p class="seksjon-tittel">Hva valgte de andre?</p>${saker}` : ''}`;
+}
+
+async function sendDagens() {
+  if (dagensSender || !S?.dagens) return;
+  const navn = document.getElementById('dagens-navn')?.value.trim() || '';
+  try { if (navn) localStorage.setItem('primi-navn', navn); } catch { /* privat modus */ }
+  dagensSender = true; dagensFeil = null; oppdaterAndre();
+  const st = await fler.sendDagens({ dato: S.dagens.dato, id: klientId(), navn, trekk: S.trekk });
+  dagensSender = false;
+  if (st.feil) dagensFeil = st.feil;
+  else { dagensSvar = st; lagre(); }
+  oppdaterAndre();
+}
+
+async function delDagens() {
+  const r = motor.dagensResultat(M, S);
+  const sc = M.scenarioMap[S.scenario];
+  const m = dagensSvar?.meg;
+  const tekst = `PriMi · Dagens utfordring ${datoTekst(S.dagens.dato)}\n${sc ? `${sc.ikon} ${sc.navn} · ` : ''}${S.parti}\n${r.poeng} poeng${m ? ` · nr. ${m.plass} av ${dagensSvar.antall}` : ''}`;
+  const url = `${location.origin}${location.pathname}#dagens`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'PriMi', text: tekst, url });
+    else { await navigator.clipboard.writeText(`${tekst}\n${url}`); toast('Kopiert. Lim inn der du vil dele.'); }
+  } catch { /* avbrutt */ }
 }
 
 // ---------- Flerspiller ----------

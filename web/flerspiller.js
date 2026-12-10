@@ -40,6 +40,9 @@ export const opprett = (b) => api('POST', 'spill', b);
 export const hentStatus = (kode, token, fra = 0) => api('GET', `spill/${kode}?fra=${fra}`, null, token);
 export const bliMed = (kode, b) => api('POST', `spill/${kode}/bli-med`, b);
 export const handling = (kode, token, h, body = {}) => api('POST', `spill/${kode}/${h}`, body, token);
+// Dagens utfordring
+export const sendDagens = (b) => api('POST', 'dagens', b);
+export const hentDagens = (dato, id) => api('GET', `dagens/${dato}?id=${encodeURIComponent(id)}`);
 
 // «2 t 14 min igjen». forskjell: serverens klokke minus vår.
 export function igjenTekst(frist, forskjell = 0) {

@@ -7,6 +7,7 @@
   "nyeSakerPerKvartal": [4, 6],
   "valgTerskel": 28,
   "loftePoeng": 1.5,
+  "dagens": { "poengPerProsent": 3 },
   "ettermale": { "robusthetPerProsent": 6 },
   "kalender": { "plasser": 5, "maksOverbooking": 2 },
   "kapital": { "start": 10, "basis": 3, "maks": 15 },

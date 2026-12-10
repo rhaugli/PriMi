@@ -12,6 +12,7 @@ export function lastModell({ alle = false } = {}) {
     kommuner: les('innhold/kommuner.json'),
     kommunerAlle: les('innhold/kommuner-alle.json'),
     scenarier: les('innhold/scenarier.json'),
+    aktuelt: les('innhold/aktuelt.json'),
     alleKommuner: alle,
   });
 }

@@ -2,7 +2,10 @@
 // Bruker en falsk klokke, så et helt spill med lynspill-tempo tar under et sekund.
 import { DatabaseSync } from 'node:sqlite';
 import { Spillverden } from '../server/spill.mjs';
+import { Dagens } from '../server/dagens.mjs';
+import { dagensDato, dagensOppsett, dagensResultat } from '../web/motor.js';
 import { lastModell } from './last.mjs';
+import { spillDagens } from './dagens-test.mjs';
 
 const modeller = { standard: lastModell(), alle: lastModell({ alle: true }) };
 const db = new DatabaseSync(':memory:');
@@ -92,6 +95,30 @@ forvent('varsler kan slås av', verden.status(kode, frp.token).meg.varsel === nu
 const ny = new Spillverden(db, modeller, () => tid);
 forvent('samme tilstand etter omstart', ny.status(kode, vert.token).avtrykk === slutt.avtrykk);
 forvent('ukjent token ser lobbyen, men er ikke med', ny.status(kode, 'feil').meg === null);
+
+// Dagens utfordring: serveren spiller av trekkene selv, teller første innsending og avviser juks og gamle dager.
+{
+  const na = Date.parse('2026-12-10T12:00:00Z');
+  const dagens = new Dagens(db, modeller.standard, () => na);
+  const dato = dagensDato(na);
+  const spill = (strategi) => spillDagens(dagensOppsett(modeller.standard, dato), strategi);
+  const a = dagens.send({ dato, id: 'spiller-aaaa', navn: 'Kari <b>', trekk: spill('standard').trekk });
+  const b = dagens.send({ dato, id: 'spiller-bbbb', navn: '', trekk: spill('passiv').trekk });
+  forvent('dagens: innsending godtas', !a.feil && !b.feil && b.antall === 2);
+  forvent('dagens: poengene regnes på serveren', a.meg.poeng === dagensResultat(modeller.standard, spill('standard')).poeng);
+  forvent('dagens: navn renses', b.topp.some((t) => t.navn === 'Anonym') && a.topp.every((t) => !t.navn.includes('<')));
+  forvent('dagens: plass og andel', b.meg.plass === 2 && b.meg.bedreEnn === 0 && dagens.status(dato, 'spiller-aaaa').meg.bedreEnn === 1);
+  const valgte = Object.values(b.valg).reduce((s, v) => s + Object.values(v).reduce((x, y) => x + y, 0), 0);
+  forvent('dagens: valgene telles', valgte > 0 && Object.values(b.valg).every((v) => Object.values(v).every((n) => n <= 2)));
+  const igjen = dagens.send({ dato, id: 'spiller-aaaa', navn: 'Kari', trekk: spill('populist').trekk });
+  forvent('dagens: bare første innsending teller', igjen.antall === 2 && igjen.meg.poeng === a.meg.poeng);
+  const halv = spill('standard').trekk.slice(0, 3);
+  forvent('dagens: uferdig spill avvises', !!dagens.send({ dato, id: 'spiller-cccc', trekk: halv }).feil);
+  forvent('dagens: falske trekk avvises', !!dagens.send({ dato, id: 'spiller-dddd', trekk: [{ t: 'velg', sak: 'finnes_ikke', valg: 'a' }] }).feil);
+  forvent('dagens: gammel dag avvises', !!dagens.send({ dato: '2026-12-01', id: 'spiller-eeee', trekk: [] }).feil);
+  forvent('dagens: i går godtas', !dagens.send({ dato: dagensDato(na - 864e5), id: 'spiller-ffff', trekk: spillDagens(dagensOppsett(modeller.standard, dagensDato(na - 864e5)), 'passiv').trekk }).feil);
+  forvent('dagens: ugyldig id avvises', !!dagens.send({ dato, id: 'x', trekk: [] }).feil);
+}
 
 console.log(`Servertest: ${feil ? feil + ' FEIL' : 'alt ok'}.`);
 if (feil) process.exitCode = 1;

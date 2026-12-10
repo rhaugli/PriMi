@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **spillbar prototype (v0.7)** i nettleseren, med flerspiller. Kode på GitHub: rhaugli/PriMi.
+Status: **spillbar prototype (v0.8)** i nettleseren, med flerspiller. Kode på GitHub: rhaugli/PriMi.
 
 ---
 
@@ -95,7 +95,7 @@ Opplevde resultater → Oppslutning → Valgresultat / mandater → Politisk han
 - Én runde = ett kvartal. Valg hvert 4. år.
 - Statsbudsjett om høsten, revidert budsjett om våren.
 - Runde: briefing → hendelser/dilemmaer → regjeringsmøte → beslutninger → simulering → avisforsider.
-- Begrenset oppmerksomhet: statsministerens kalender har et fast antall plasser per kvartal.
+- Begrenset oppmerksomhet: hvert kvartal har statsministeren én arbeidsuke. Saker, budsjett, Storting og medier skjer på hvert sitt sted, og reisen mellom dem tar tid (se «Uka» i README).
 - **Spillet skal være overveldende med vilje.** Det er flere saker enn noen kan rekke. Kjernen i spillet er hva du delegerer, og hva det koster: utvalg, ekspertgruppe, nytt direktorat, statssekretær, konsulenter, pilotprosjekt, overføring til kommunene, høring eller å ignorere saken. Delegering frigjør kalenderen, men gir mer byråkrati, mindre kontroll og forsinkelser. Se `modell/arsakskart.json` → `delegering`.
 - Gradvis åpning: «de første 100 dagene» med få spaker, og flere departementer åpnes etter hvert.
 
@@ -164,6 +164,7 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-03 | Alle 357 kommuner med ekte tall fra SSB (KOSTRA-regnskap 2025, folketall 2026, sentralitet, eiendomsskatt). SSB publiserer ikke kommunebudsjettene, så regnskapet brukes. De 13 profilkommunene har alltid ekte tall. Hele landet kan slås på ved nytt spill. |
 | 2026-12-09 | v0.6: Startscenarier (Strømkrisen, Oljesmellen, Rentesjokket, Krig i Europa, Stille før stormen, eller tilfeldig). Hvert scenario har egen verden og egne startsaker. Verden varierer også litt fra spill til spill, og første kvartal har 5–6 saker i stedet for 16. Partiene har to valgløfter hver. Holdte løfter gir 1,5 prosentpoeng på valgdagen, brutte løfter koster like mye. |
 | 2026-12-10 | v0.7: Dagens utfordring. Samme spill for alle samme dag (parti og scenario på rundgang), ett år langt, med dagens aktuelle saker fra innhold/aktuelt.json. Poeng = ettermæle + velgerne. Serveren spiller av trekkene og regner poengene selv, og viser plass, toppliste og hva de andre valgte i hver sak. Aktuelle saker kommer fra dagen etter at de legges inn, og trekkes aldri i vanlige spill. Det er svaret på at alle spill begynner likt, og veien til dagsaktuelle saker også i en Steam-versjon. |
+| 2026-12-10 | v0.8: Uka. Kalenderplassene er byttet ut med tid og steder, inspirert av hvordan klassiske livssimulatorer lar deg bruke ukas timer på å reise mellom steder. Verden går fortsatt per kvartal, men hvert kvartal spiller du én arbeidsuke med klokke. Saker, budsjett, Storting, KS, NRK, partiet og kommunebesøk skjer på hvert sitt sted, og reisen tar tid. Spørretimen onsdag kl. 10 er et fast punkt, og helgejobbing sliter. Det knytter systemene sammen: alt konkurrerer om de samme timene. |
 | 2026-12-09 | Balansen stilles nå inn med tilfeldige scenarier, slik spillerne møter spillet. Statskassen veier 6 i ettermælet: den ansvarlige har best ettermæle i 17 av 30 spill, populisten i 13. |
 | 2026-12-03 | v0.5: Varsler på mobilen via ntfy (ny måned, påminnelse før fristen, mistillit, avis, valgnatt). Ordførerne kan sende lobbyister rett i statsministerens innboks og danne allianser (Distriktsopprøret, Storbyalliansen) som stemmer samlet i KS-forhandlingene. Hvert år kåres Årets kommune. |
 | 2026-12-03 | Balanse: statskassen teller mer i ettermælet (robusthetPerProsent 8 → 10). Populisten og den ansvarlige har nå best ettermæle i like mange spill (15 av 30 hver). Populisten vinner fortsatt valgene. Populært er ikke det samme som godt. |

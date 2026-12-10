@@ -10,7 +10,7 @@ const PARTIER = ['Arbeiderpartiet', 'Høyre', 'Fremskrittspartiet', 'Senterparti
 const HEAT = ['🕯️', '🕯️', '⚠️', '🔥'];
 
 let M, S, R = { statsrader: [], avsendere: {} }, H = { husholdninger: [], sitater: {} };
-let fane = 'innboks';
+let fane = 'uka';
 let visMer = false;
 let spor = [];
 let demo = false;
@@ -70,9 +70,12 @@ async function start() {
 
 // Alle handlinger går gjennom motorens trekk, slik at spillet kan spilles av på nytt (og senere deles i multiplayer).
 function trekk(tr) {
-  if (mp) return flerTrekk(tr);
-  const r = motor.utfor(M, S, tr);
+  const fra = S.uke?.sted;
+  const r = mp ? flerTrekk(tr) : motor.utfor(M, S, tr);
+  if (mp) return r;
   if (r?.feil) toast(r.feil); else lagre();
+  // Handlingen skjedde et annet sted, så statsministeren reiste dit først.
+  if (!r?.feil && S.uke && S.uke.sted !== fra && tr.t !== 'reis') toast(`Du dro til ${motor.stedet(M, S.uke.sted).kort} (${motor.varighet(motor.reisetid(M, fra, S.uke.sted))}).`);
   return r;
 }
 
@@ -102,34 +105,29 @@ function tegn() {
   const forste = { statsminister: ['📥', 'Innboks', tegnInnboks], opposisjon: ['🗳️', 'Partiet', tegnParti], ordforer: ['🏠', 'Kommunen', tegnKommunen] }[r];
   $('#fane1-ikon').textContent = forste[0];
   $('#fane1-navn').textContent = forste[1];
-  ({ innboks: forste[2], landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
+  // Uka (kartet og klokka) er statsministerens. De andre rollene har ikke klokke.
+  $('#fane-uka').hidden = r !== 'statsminister';
+  if (fane === 'uka' && r !== 'statsminister') fane = 'innboks';
+  ({ uka: tegnUka, innboks: forste[2], landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
   document.querySelectorAll('.faner button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.fane === fane));
   document.querySelectorAll('.faner button[aria-current]').forEach((b) => b.setAttribute('aria-current', 'page'));
 }
 
 function tegnTopp() {
   if (mp) return tegnToppFler();
-  $('#avslutt').textContent = S.ferdig ? sluttTekst() : 'Avslutt kvartal →';
+  $('#avslutt').textContent = S.ferdig ? sluttTekst() : 'Avslutt uka →';
   const ko = motor.koSummer(M, S);
-  const plasser = M.kal.kalender.plasser;
   $('#kvartal').textContent = motor.kvartalEtikett(M, S.kvartal);
   const sc = M.scenarioMap[S.scenario];
   $('#parti').textContent = `${S.dagens ? '🗓️ Dagens · ' : ''}${S.parti}${sc ? ` · ${sc.ikon} ${sc.navn}` : ''} · kvartal ${Math.min(S.kvartal + 1, motor.kvartaler(M, S))} av ${motor.kvartaler(M, S)}`;
-  let prikker = '';
-  for (let i = 0; i < Math.max(plasser, ko.kalender); i++) {
-    prikker += i < ko.kalender ? (i >= plasser ? '<span class="over">●</span>' : '●') : '○';
-  }
   const opp = S.sisteVis.oppslutning;
+  const brukt = motor.tidBrukt(M, S);
   $('#nokkel').innerHTML = `
     <div><b>${nb(opp, 1)} %</b><span>Oppslutning</span></div>
     <div><b>${S.kapital - ko.kapital}</b><span>Kapital</span></div>
-    <div><b class="prikker">${prikker}</b><span>Kalender</span></div>
+    <div><b class="${brukt > M.kal.uke.normal ? 'helg' : ''}">${esc(klokkeKort(brukt).split(' ')[1])}</b><span>${esc(klokkeKort(brukt).split(' ')[0])} · ${esc(motor.stedet(M, S.uke.sted).kort)}</span></div>
     <div><b>${nb(S.penger.fond / 1000, 1)}k</b><span>Fond, mrd.</span></div>`;
-  const egne = S.ko.filter((h) => !h.valg.startsWith('del:')).length;
-  const del = S.ko.length - egne;
-  $('#ko-tekst').textContent = S.ko.length
-    ? `${egne} egne beslutninger${del ? ` · ${del} delegert` : ''}${ko.kalender > plasser ? ' · overbooket!' : ''}`
-    : 'Ingen beslutninger ennå. Alt du ikke rører, blir ignorert.';
+  $('#ko-tekst').textContent = ukeTekst();
   const synlige = S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id)).length;
   $('#merke').textContent = synlige || '';
   $('#merke-ks').textContent = motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S) ? 'KS' : '';
@@ -177,6 +175,93 @@ function tegnInnboks() {
     ${parkerte.length ? `<p class="seksjon-tittel">Parkert hos utvalg og høringer</p>
       <div class="sakliste">${parkerte.map((a) => `<div class="sak parkert"><span class="heat">🗄️</span><span class="tittel">${esc(M.saker[a.id].tittel)}</span>
       <span class="ingress">Kommer tilbake ${esc(motor.kvartalEtikett(M, a.parkertTil))}</span></div>`).join('')}</div>` : ''}`;
+}
+
+// ---------- Uka ----------
+// Kartet over stedene og klokka. Å trykke på et sted reiser dit. Handlinger andre steder reiser deg automatisk.
+
+const klokkeKort = (min) => motor.klokke(M, min).replace(/^(\S{3})\S*/, '$1');
+function ukeTekst() {
+  const brukt = motor.tidBrukt(M, S), U = M.kal.uke;
+  const igjen = U.normal - brukt;
+  const egne = S.ko.filter((h) => !h.valg.startsWith('del:')).length;
+  const del = S.ko.length - egne;
+  const tid = igjen >= 0 ? `${motor.varighet(igjen)} igjen av uka` : `Helgejobbing: ${motor.varighet(-igjen)}`;
+  return `${tid}${egne || del ? ` · ${egne} ${egne === 1 ? 'sak' : 'saker'} tatt${del ? `, ${del} delegert` : ''}` : ''}`;
+}
+
+function stedHandlinger(s) {
+  const U = M.kal.uke, g = S.uke.gjort;
+  const knapp = (t, tekst, tid, ekstra = '') => `<button class="sekundaer" type="button" data-uke="${t}"${ekstra}>${tekst} · ${motor.varighet(tid)}</button>`;
+  const apne = (f, tekst) => `<button class="sekundaer" type="button" data-til-fane="${f}">${tekst} →</button>`;
+  if (s.id === 'kontoret') {
+    const n = S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id)).length;
+    return `<p>${n ? `${n} saker venter på deg.` : 'Innboksen er ryddet.'}</p>${apne('innboks', 'Åpne innboksen')}`;
+  }
+  if (s.id === 'stortinget') {
+    const fram = motor.tidBrukt(M, S) + motor.reisetid(M, S.uke.sted, 'stortinget');
+    const spt = g.sporretime ? '<p class="opp">✓ Du stilte i spørretimen.</p>'
+      : fram > U.sporretimeStart ? '<p class="ned">Spørretimen var onsdag kl. 10. Du rakk den ikke.</p>'
+      : `<p>Spørretimen er onsdag kl. 10. Kommer du tidlig, venter du.</p>${knapp('sporretime', 'Gå i spørretimen', U.tid.sporretime)}`;
+    return `${spt}${apne('storting', 'Reformer og avtaler')}`;
+  }
+  if (s.id === 'finans') {
+    return motor.erBudsjettKvartal(M, S)
+      ? `<p>Budsjettet er åpent. Hver post du endrer, tar ${motor.varighet(U.tid.budsjettpost)}.</p>${apne('budsjett', 'Åpne budsjettet')}`
+      : '<p class="noyt">Budsjettet er låst. Det åpner om våren og høsten.</p>';
+  }
+  if (s.id === 'ks') {
+    return motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S)
+      ? `<p>KS venter på tilbudet ditt. Forhandlingen tar ${motor.varighet(U.tid.ks)}.</p>${apne('kommuner', 'Til forhandlingene')}`
+      : '<p class="noyt">Ingen forhandlinger nå. De er om våren.</p>';
+  }
+  if (s.id === 'partiet') {
+    return g.partiet ? '<p class="opp">✓ Du har møtt partiet denne uka.</p>'
+      : `<p>Et møte gir ro i partiet og 1 politisk kapital.</p>${knapp('partiet', 'Møt partiet', U.tid.partiet)}`;
+  }
+  if (s.id === 'medier') {
+    return g.intervju ? '<p class="opp">✓ Du har vært i Dagsrevyen denne uka.</p>'
+      : `<p>Et intervju roer mediene, men tar en ettermiddag.</p>${knapp('intervju', 'Stille i Dagsrevyen', U.tid.intervju)}`;
+  }
+  if (s.id === 'landet') {
+    const liste = M.kommuner.filter(synligKommune).map((k) => ({ k, st: S.kommuner[k.id] }))
+      .filter((x) => x.k.id !== 'oslo' && !S.uke.besokt.includes(x.k.id)).sort((a, b) => b.st.misnoye - a.st.misnoye);
+    const besokt = S.uke.besokt.map((id) => M.kommuneMap[id].navn);
+    return `${besokt.length ? `<p class="opp">✓ Besøkt: ${esc(besokt.join(', '))}</p>` : ''}
+      <p>Et besøk gjør kommunen mer fornøyd med staten. De mest misfornøyde står øverst.</p>
+      <div class="besok"><select id="besok-kommune" aria-label="Kommune">${liste.map((x) => `<option value="${x.k.id}">${esc(x.k.navn)} · ${esc(misnoyeTekst(x.st.misnoye))}</option>`).join('')}</select>
+      ${knapp('besok', 'Besøk', U.tid.besok)}</div>`;
+  }
+  return '';
+}
+
+function tegnUka() {
+  const U = M.kal.uke, brukt = motor.tidBrukt(M, S), her = S.uke.sted;
+  const pst = (m) => `${Math.min(100, (m / U.maks) * 100).toFixed(1)}%`;
+  const dager = U.dager.map((d, i) => `<span style="left:${pst(i * U.dagLengde)}">${esc(d.slice(0, 3))}</span>`).join('');
+  const pins = U.steder.map((s) => `<button type="button" class="pin${s.id === her ? ' her' : ''}${s.id === 'landet' ? ' fjern' : ''}" style="left:${s.x}%;top:${s.y}%" data-reis="${s.id}" aria-label="${esc(s.navn)}">
+      <span class="pin-ikon">${s.ikon}</span><span class="pin-navn">${esc(s.kort)}</span></button>`).join('');
+  const kort = U.steder.map((s) => {
+    const reise = motor.reisetid(M, her, s.id);
+    return `<div class="sted${s.id === her ? ' her' : ''}">
+      <div class="sted-topp"><span class="sted-ikon">${s.ikon}</span><b>${esc(s.navn)}</b>
+        ${s.id === her ? '<span class="brikke ny">Du er her</span>' : `<button class="reis" type="button" data-reis="${s.id}">Reis hit · ${motor.varighet(reise)}</button>`}</div>
+      ${stedHandlinger(s)}</div>`;
+  }).join('');
+  $('#innhold').innerHTML = `
+    <div class="uke">
+      <div class="uke-klokke"><b>${esc(motor.klokke(M, brukt))}</b><span>${esc(ukeTekst())}</span></div>
+      <div class="ukebar" aria-hidden="true">
+        <div class="helg" style="left:${pst(U.normal)}"></div>
+        <div class="fylt" style="width:${pst(brukt)}"></div>
+        <div class="fast" style="left:${pst(U.sporretimeStart)}" title="Spørretimen"></div>
+        ${dager}
+      </div>
+    </div>
+    <div class="kart" role="group" aria-label="Kart">${pins}<span class="kart-by">Oslo</span></div>
+    <p class="seksjon-tittel">Hvor vil du være?</p>
+    <div class="steder">${kort}</div>
+    <p class="hjelp">Arbeidsuka er mandag til fredag, 08–18. Gjør du noe et annet sted enn der du er, reiser du dit først. Jobber du i helgen, sliter det på regjeringen. Avslutter du uka, går resten av kvartalet sin gang.</p>`;
 }
 
 function sparkline(verdier) {
@@ -367,7 +452,7 @@ function tegnStorting() {
       ${S.reformAvtaler.map((id) => `<li class="noyt">Avtale: ${esc(motor.partier(M, S).find((p) => p.id === id).onske.tekst)}</li>`).join('')}</ul>
       <p>Statskassen: <b class="${mrdV >= 0 ? 'opp' : 'ned'}">${mrdV >= 0 ? '+' : '−'}${nb(Math.abs(mrdV), 1)} mrd. kr i året</b>, før folk og bedrifter reagerer.</p>
       ${tingPanel(r, 'reform')}
-      <div class="knapper"><button class="hoved" type="button" id="leggfrem">Legg frem for Stortinget · ${motor.reformKost(S)} kapital, 1 kalenderplass</button>
+      <div class="knapper"><button class="hoved" type="button" id="leggfrem">Legg frem for Stortinget · ${motor.reformKost(S)} kapital, ${motor.varighet(M.kal.uke.tid.leggFrem)}</button>
       <button class="sekundaer" type="button" id="forkast">Forkast forslaget</button></div>
     </div>`;
   }
@@ -440,12 +525,12 @@ function visSak(id) {
     <p>${esc(sak.tekst)}</p>
     ${sak.utlop ? `<p class="frist">⏳ Hvis du ikke bestemmer deg, avgjøres saken av andre om ${Math.max(1, sak.utlop.kvartaler - a.alder)} kvartal.</p>` : ''}
     ${a.merknad ? `<p class="merknad">${esc(a.merknad)}</p>` : ''}
-    <p class="seksjon-tittel">Ta saken selv · bruker 1 plass i kalenderen</p>
+    <p class="seksjon-tittel">Ta saken selv · ${motor.varighet(motor.sakTid(M, S, { sak: id, valg: sak.valg[0].id }))} på kontoret</p>
     <div class="valgliste">${sak.valg.map((o) => `
       <button class="valg${valgt === o.id ? ' valgt' : ''}" type="button" data-velg="${o.id}" data-sak="${id}">
         <span class="bokstav">${o.id.toUpperCase()}</span><span class="tekst">${esc(o.tekst)}</span>
         <span class="besk">${esc(o.beskrivelse)}</span><span class="brikker">${brikker(o)}</span></button>`).join('')}</div>
-    <p class="seksjon-tittel">Eller bli kvitt den · ingen kalenderplass</p>
+    <p class="seksjon-tittel">Eller bli kvitt den · ${motor.varighet(M.kal.uke.tid.deleger)}</p>
     <div class="deleger">${Object.entries(motor.DELEGERING).map(([k, d]) => {
       const kan = !d.krever || sak[d.krever];
       return `<button class="valg${valgt === 'del:' + k ? ' valgt' : ''}" type="button" data-velg="del:${k}" data-sak="${id}" ${kan ? '' : 'disabled'}>
@@ -822,7 +907,8 @@ function visStart(kanAvbryte = false, parti = null) {
     <p class="seksjon-tittel">Eller en hel periode</p>
     <ul class="regler">
       <li>Du er statsminister i <b>16 kvartaler</b>. Deretter er det valg, og du trenger <b>${M.kal.valgTerskel} %</b>.</li>
-      <li>Hvert kvartal har du <b>${M.kal.kalender.plasser} plasser</b> i kalenderen. Sakene du ikke tar, må delegeres eller ignoreres.</li>
+      <li>Hvert kvartal spiller du <b>én arbeidsuke</b>. Saker, budsjett, Storting, medier og partiet skjer på hvert sitt sted, og det tar tid å reise mellom dem. Du rekker ikke alt.</li>
+      <li>Spørretimen er <b>onsdag kl. 10</b>. Uteblir du, merker mediene det.</li>
       <li>Ignorerte saker vokser. 🕯️ ulmer, ⚠️ haster, 🔥 brenner.</li>
       <li>Du leder en <b>mindretallsregjering</b>. Budsjett og reformer må gjennom Stortinget, og du må forhandle med de andre partiene.</li>
       <li>Statsbudsjettet kan endres om våren og høsten. Reformer kan legges frem når som helst.</li>
@@ -834,7 +920,7 @@ function visStart(kanAvbryte = false, parti = null) {
       <select id="parti-valg">${PARTIER.map((p) => `<option${p === parti ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     ${scenarioValg(startScenario)}
     <label class="avkrysning"><input type="checkbox" id="alle-kommuner"> Alle landets ${data.innhold.kommunerAlle.kommuner.length} kommuner, med ekte regnskap fra SSB (ellers 13)</label>
-    <p class="noyt" style="font-size:13px">Versjon 0.7. Tallene er grovt kalibrert og vil bli justert.</p>
+    <p class="noyt" style="font-size:13px">Versjon 0.8. Tallene er grovt kalibrert og vil bli justert.</p>
     <button class="hoved" type="button" data-start>Bli statsminister</button>
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>`);
 }
@@ -845,7 +931,7 @@ function visIntro() {
   aapneArk(`
     <div class="ark-topp"><h2>${sc ? `${sc.ikon} ${esc(sc.navn)}` : 'Velkommen, statsminister'}</h2></div>
     ${sc ? `<p>${esc(sc.tekst)}</p>` : ''}
-    ${erPM() ? `<p>Innboksen har ${S.aktive.length} saker. Det blir flere hvert kvartal.</p>` : ''}
+    ${erPM() ? `<p>Det er mandag morgen, og du er på kontoret. Innboksen har ${S.aktive.length} saker, og spørretimen er onsdag kl. 10. Uka har ${M.kal.uke.normal / 60} arbeidstimer.</p>` : ''}
     ${lofteHtml()}
     <button class="hoved" type="button" data-lukk>Til kontoret</button>`);
 }
@@ -883,6 +969,7 @@ function visMeny() {
   aapneArk(`
     <div class="ark-topp"><h2>Meny</h2><button class="lukk" type="button" data-lukk aria-label="Lukk">×</button></div>
     <p>Spillet lagres automatisk i denne nettleseren.</p>
+    <button class="sekundaer" type="button" data-gaa="logg">📰 Arkivet: alle avisene</button>
     ${dagensKort()}
     <button class="sekundaer" type="button" data-mp-ny>Spill med andre</button>
     <button class="sekundaer" type="button" data-bekreft-nytt>Start ny periode</button>
@@ -911,6 +998,17 @@ function bindHendelser() {
   });
 
   $('#innhold').addEventListener('click', (e) => {
+    const reis = e.target.closest('[data-reis]');
+    if (reis) { if (S.uke.sted !== reis.dataset.reis && !trekk({ t: 'reis', til: reis.dataset.reis })?.feil) toast(`Du er på ${motor.stedet(M, reis.dataset.reis).kort}.`); return tegn(); }
+    const uke = e.target.closest('[data-uke]');
+    if (uke) {
+      const t = uke.dataset.uke;
+      const r = trekk(t === 'besok' ? { t, kommune: $('#besok-kommune').value } : { t });
+      if (!r?.feil) toast({ sporretime: 'Du svarte for deg i spørretimen.', intervju: 'Du stilte i Dagsrevyen.', partiet: 'Partiet er fornøyd. +1 kapital.', besok: 'Besøket ble godt mottatt.' }[t]);
+      return tegn();
+    }
+    const tilFane = e.target.closest('[data-til-fane]');
+    if (tilFane) { fane = tilFane.dataset.tilFane; tegn(); window.scrollTo(0, 0); return; }
     const sak = e.target.closest('button[data-sak]');
     if (sak) return visSak(sak.dataset.sak);
     const kom = e.target.closest('[data-kommune]');
@@ -1028,7 +1126,7 @@ function bindHendelser() {
     if (t.closest('[data-start]')) {
       M = modellFor($('#alle-kommuner').checked);
       S = motor.nyttSpill(M, { parti: $('#parti-valg').value, scenario: startScenario });
-      fane = 'innboks';
+      fane = 'uka';
       lagre(); tegn();
       return visIntro();
     }
@@ -1092,7 +1190,7 @@ function startDagens() {
   const lagret = lesDagens();
   if (lagret) ({ S, svar: dagensSvar } = lagret);
   else { S = motor.nyttSpill(M, motor.dagensOppsett(M, motor.dagensDato())); dagensSvar = null; lagre(); }
-  fane = 'innboks';
+  fane = 'uka';
   lukkArk(); tegn();
   if (S.ferdig) return visDagensResultat();
   if (!lagret) visDagensIntro();
@@ -1101,7 +1199,7 @@ function startDagens() {
 function forlatDagens() {
   dagensSvar = null;
   S = hent();
-  fane = 'innboks';
+  fane = 'uka';
   if (!S) { M = modellFor(false); S = null; return visStart(); }
   lukkArk(); tegn();
 }
@@ -1239,7 +1337,7 @@ function forlatFlerspill() {
   history.replaceState(null, '', location.pathname);
   M = modellFor(false);
   S = hent();
-  fane = 'innboks';
+  fane = 'uka';
   if (!S) return visStart();
   lukkArk();
   tegn();
@@ -1353,7 +1451,7 @@ function tegnToppFler() {
   let nokler;
   if (r.rolle === 'statsminister') {
     const ko = motor.koSummer(M, S);
-    nokler = [[`${nb(opp, 1)} %`, 'Oppslutning'], [S.kapital - ko.kapital, 'Kapital'], [`${ko.kalender}/${M.kal.kalender.plasser}`, 'Kalender'], [`${nb(S.penger.fond / 1000, 1)}k`, 'Fond, mrd.']];
+    nokler = [[`${nb(opp, 1)} %`, 'Oppslutning'], [S.kapital - ko.kapital, 'Kapital'], [klokkeKort(motor.tidBrukt(M, S)).split(' ')[1], `${klokkeKort(motor.tidBrukt(M, S)).split(' ')[0]} · ${motor.stedet(M, S.uke.sted).kort}`], [`${nb(S.penger.fond / 1000, 1)}k`, 'Fond, mrd.']];
   } else if (r.rolle === 'opposisjon') {
     const p = motor.maling(M, S).find((q) => q.id === r.parti);
     nokler = [[`${nb(p.andel, 1)} %`, `${p.kort} på måling`], [p.seter, 'Seter nå'], [`${nb(opp, 1)} %`, `Regjeringen (${regj.kort})`], [`${nb(S.penger.fond / 1000, 1)}k`, 'Fond, mrd.']];

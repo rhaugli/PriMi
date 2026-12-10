@@ -2,7 +2,7 @@
 // Ren logikk uten DOM: kjører likt i nettleseren og i Node (for testing og roboter).
 // Spilltilstanden er et vanlig JSON-objekt, så den kan lagres og lastes direkte.
 
-export const VERSJON = 1;
+export const VERSJON = 2;
 
 // ---------- Tilfeldighet (deterministisk med frø) ----------
 
@@ -173,7 +173,7 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
     reformForslag: {}, reformAvtaler: [], budsjettAvtaler: [], reformer: 0, nyheter: [],
     trekk: [],
     kommuner: nyeKommuner(M), ks: { aar: -1 }, velgere: {}, utspill: {}, mennesker,
-    allianser: { distrikt: [], storby: [] }, aaretsKommune: [],
+    allianser: { distrikt: [], storby: [] }, aaretsKommune: [], uke: nyUke(),
     alleKommuner: !!M.alleKommuner, stemmer: {}, krav: {}, forslag: null, mistillit: null, mistillitSist: {}, regjering: null, seter: null, skifter: [],
   };
   // Scenarioet setter verden utenfor. I tillegg varierer verden litt fra spill til spill.
@@ -213,12 +213,12 @@ export function nyttSpill(M, { seed = Date.now() >>> 0, parti = 'Ditt parti', ut
 // ---------- Handlinger i løpet av kvartalet ----------
 
 export const DELEGERING = {
-  utvalg: { navn: 'Nedsett utvalg', kapital: 0, kalender: 0, kort: 'Parkeres i 1,5 år · 30 mill.' },
-  ekspertgruppe: { navn: 'Ekspertgruppe', kapital: 0, kalender: 0, kort: 'Parkeres i et halvt år · 5 mill.' },
-  statssekretaer: { navn: 'Gi til statssekretær', kapital: 2, kalender: 0, kort: 'Løses halvveis · risiko for skandale' },
-  konsulenter: { navn: 'Leie inn konsulenter', kapital: 0, kalender: 0, kort: 'Løses for 60 mill. · dårlig presse' },
-  kommunene: { navn: 'Overlat til kommunene', kapital: 0, kalender: 0, kort: 'Kommuneøkonomien tar regningen', krever: 'kommune' },
-  horing: { navn: 'Send på høring', kapital: 0, kalender: 0, kort: 'Utsettes ett kvartal' },
+  utvalg: { navn: 'Nedsett utvalg', kapital: 0, kort: 'Parkeres i 1,5 år · 30 mill.' },
+  ekspertgruppe: { navn: 'Ekspertgruppe', kapital: 0, kort: 'Parkeres i et halvt år · 5 mill.' },
+  statssekretaer: { navn: 'Gi til statssekretær', kapital: 2, kort: 'Løses halvveis · risiko for skandale' },
+  konsulenter: { navn: 'Leie inn konsulenter', kapital: 0, kort: 'Løses for 60 mill. · dårlig presse' },
+  kommunene: { navn: 'Overlat til kommunene', kapital: 0, kort: 'Kommuneøkonomien tar regningen', krever: 'kommune' },
+  horing: { navn: 'Send på høring', kapital: 0, kort: 'Utsettes ett kvartal' },
 };
 
 export function finnValg(M, sakId, valgId) {
@@ -226,21 +226,16 @@ export function finnValg(M, sakId, valgId) {
 }
 
 export function handlingKost(M, h) {
-  if (h.valg.startsWith('del:')) {
-    const d = DELEGERING[h.valg.slice(4)];
-    return { kapital: d.kapital, kalender: d.kalender };
-  }
-  const o = finnValg(M, h.sak, h.valg);
-  return { kapital: o.kapital || 0, kalender: 1 };
+  if (h.valg.startsWith('del:')) return { kapital: DELEGERING[h.valg.slice(4)].kapital };
+  return { kapital: finnValg(M, h.sak, h.valg).kapital || 0 };
 }
 
+// Kapitalen som er bundet i køen. Budsjettavtaler binder også kapital.
 export function koSummer(M, S) {
-  let kapital = 0, kalender = 0;
-  for (const h of S.ko) { const k = handlingKost(M, h); kapital += k.kapital; kalender += k.kalender; }
-  // Reformer lagt frem dette kvartalet tar kalenderplass; budsjettavtaler binder kapital.
-  kalender += S.reformer || 0;
+  let kapital = 0;
+  for (const h of S.ko) kapital += handlingKost(M, h).kapital;
   kapital += S.budsjettAvtaler?.length || 0;
-  return { kapital, kalender };
+  return { kapital };
 }
 
 // Legg en handling i køen. Returnerer en feilmelding, eller null hvis det gikk.
@@ -250,7 +245,6 @@ export function velg(M, S, sakId, valgId) {
   const sum = koSummer(M, { ...S, ko: uten });
   const k = handlingKost(M, ny);
   if (sum.kapital + k.kapital > S.kapital) return 'Ikke nok politisk kapital.';
-  if (sum.kalender + k.kalender > M.kal.kalender.plasser + M.kal.kalender.maksOverbooking) return 'Kalenderen er sprengt.';
   if (valgId === 'del:kommunene' && !M.saker[sakId].kommune) return 'Denne saken kan ikke overlates til kommunene.';
   S.ko = uten.concat(ny);
   return null;
@@ -258,6 +252,64 @@ export function velg(M, S, sakId, valgId) {
 
 export function angre(S, sakId) {
   S.ko = S.ko.filter((h) => h.sak !== sakId);
+}
+
+// ---------- Uka: tid og steder ----------
+// Hvert kvartal spiller statsministeren én uke tett på. Klokka er minutter fra mandag 08:00 (bare arbeidstid,
+// 600 minutter per dag). Handlinger skjer på bestemte steder, og å reise dit tar tid. Gjør du noe et annet sted
+// enn der du er, reiser du dit først. Tid som kan angres (saker i køen, budsjettposter, avtaler), regnes ut fra
+// tilstanden. Reiser og ting som er gjort (spørretimen, intervjuet …), ligger fast i uke.annet.
+
+export function nyUke() {
+  return { sted: 'kontoret', reise: 0, annet: 0, gulv: 0, poster: [], gjort: {}, besokt: [] };
+}
+
+export const stedet = (M, id) => M.kal.uke.steder.find((s) => s.id === id);
+
+export function reisetid(M, fra, til) {
+  return fra === til ? 0 : stedet(M, fra).reise + stedet(M, til).reise;
+}
+
+export function sakTid(M, S, h) {
+  const T = M.kal.uke.tid;
+  if (h.valg.startsWith('del:')) return h.valg === 'del:statssekretaer' ? T.statssekretaer : T.deleger;
+  const a = S.aktive.find((x) => x.id === h.sak);
+  return T.sak + T.sakPerHete * Math.floor(a?.heat ?? 0);
+}
+
+// Hvor langt uka er kommet, i minutter. Klokka går aldri tilbake forbi et fast punkt du har vært på (gulv).
+export function tidBrukt(M, S) {
+  const T = M.kal.uke.tid, u = S.uke;
+  let t = u.reise + u.annet;
+  for (const h of S.ko) t += sakTid(M, S, h);
+  t += u.poster.filter((id) => S.spaker[id] !== S.spakerVedtatt[id]).length * T.budsjettpost;
+  t += ((S.budsjettAvtaler?.length || 0) + (S.reformAvtaler?.length || 0)) * T.avtale;
+  t += Object.keys(S.reformForslag || {}).length * T.reformTrinn;
+  return Math.max(t, u.gulv);
+}
+
+// «Onsdag 10:30». Etter fredag kl. 18 er det helg.
+export function klokke(M, min) {
+  const U = M.kal.uke;
+  const d = Math.min(Math.floor(min / U.dagLengde), U.dager.length - 1);
+  const m = 480 + min - d * U.dagLengde;
+  return `${U.dager[d]} ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function varighet(min) {
+  const t = Math.floor(min / 60), m = min % 60;
+  return t && m ? `${t} t ${m} min` : t ? `${t} t` : `${m} min`;
+}
+
+// Kjør en handling på et sted. Er det ikke tid nok til reisen og handlingen, skjer ingenting.
+// Reisen telles bare hvis handlingen gikk, så et avvist trekk ikke endrer tilstanden.
+function medTid(M, S, stedId, min, fn) {
+  const reise = reisetid(M, S.uke.sted, stedId);
+  const ledig = M.kal.uke.maks - tidBrukt(M, S);
+  if (reise + min > ledig) return { feil: `Uka er full. Du trenger ${varighet(reise + min)}, men har ${varighet(Math.max(0, ledig))} igjen.` };
+  const r = fn();
+  if (!r?.feil) { S.uke.reise += reise; S.uke.sted = stedId; }
+  return r;
 }
 
 // ---------- Trekk: alle spillerhandlinger som data ----------
@@ -288,38 +340,59 @@ function utforTrekk(M, S, tr, meldinger = S.nyheter) {
       if (!a || a.parkertTil !== undefined) return { feil: 'Saken ligger ikke i innboksen.' };
       const finnes = typeof tr.valg === 'string' && (tr.valg.startsWith('del:') ? DELEGERING[tr.valg.slice(4)] : finnValg(M, tr.sak, tr.valg));
       if (!finnes) return { feil: 'Ukjent valg.' };
-      const feil = velg(M, S, tr.sak, tr.valg);
-      return feil ? { feil } : null;
+      const gammel = S.ko.find((h) => h.sak === tr.sak);
+      const ekstra = sakTid(M, S, tr) - (gammel ? sakTid(M, S, gammel) : 0);
+      return medTid(M, S, 'kontoret', Math.max(0, ekstra), () => {
+        const feil = velg(M, S, tr.sak, tr.valg);
+        return feil ? { feil } : null;
+      });
     }
     case 'angre': angre(S, tr.sak); return null;
     case 'spak': {
       const s = M.spakMap[tr.id];
       if (!s || s.gruppe === 'Reform' || !Number.isFinite(+tr.verdi)) return { feil: 'Ukjent budsjettpost.' };
       if (!erBudsjettKvartal(M, S)) return { feil: 'Budsjettet er låst.' };
-      S.spaker[tr.id] = klem(+tr.verdi, s.min, s.max);
-      return null;
+      const verdi = klem(+tr.verdi, s.min, s.max);
+      const ny = !S.uke.poster.includes(tr.id) || S.spaker[tr.id] === S.spakerVedtatt[tr.id];
+      return medTid(M, S, 'finans', ny && verdi !== S.spakerVedtatt[tr.id] ? M.kal.uke.tid.budsjettpost : 0, () => {
+        S.spaker[tr.id] = verdi;
+        if (!S.uke.poster.includes(tr.id)) S.uke.poster.push(tr.id);
+        return null;
+      });
     }
     case 'nullstill': S.spaker = { ...S.spakerVedtatt }; S.budsjettAvtaler = []; return null;
     case 'budsjettAvtale': {
       if (!parti(tr.parti)) return { feil: 'Ukjent parti.' };
-      const feil = budsjettAvtale(M, S, tr.parti);
-      return feil ? { feil } : null;
+      const gjor = () => { const feil = budsjettAvtale(M, S, tr.parti); return feil ? { feil } : null; };
+      return S.budsjettAvtaler.includes(tr.parti) ? gjor() : medTid(M, S, 'stortinget', M.kal.uke.tid.avtale, gjor);
     }
     case 'reformTrinn': {
       const s = M.spakMap[tr.id];
       if (!s || s.gruppe !== 'Reform') return { feil: 'Ukjent reform.' };
       const mal = klem((S.reformForslag[s.id] ?? S.spaker[s.id]) + Math.sign(tr.d), s.min, s.max);
-      if (mal === S.spaker[s.id]) delete S.reformForslag[s.id]; else S.reformForslag[s.id] = mal;
-      return null;
+      const ny = !(s.id in S.reformForslag) && mal !== S.spaker[s.id];
+      return medTid(M, S, 'stortinget', ny ? M.kal.uke.tid.reformTrinn : 0, () => {
+        if (mal === S.spaker[s.id]) delete S.reformForslag[s.id]; else S.reformForslag[s.id] = mal;
+        return null;
+      });
     }
     case 'reformAvtale': {
       if (!parti(tr.parti)) return { feil: 'Ukjent parti.' };
       const i = S.reformAvtaler.indexOf(tr.parti);
-      if (i < 0) S.reformAvtaler.push(tr.parti); else S.reformAvtaler.splice(i, 1);
-      return null;
+      if (i >= 0) { S.reformAvtaler.splice(i, 1); return null; }
+      return medTid(M, S, 'stortinget', M.kal.uke.tid.avtale, () => { S.reformAvtaler.push(tr.parti); return null; });
     }
     case 'forkast': S.reformForslag = {}; S.reformAvtaler = []; return null;
-    case 'leggFrem': return leggFrem(M, S);
+    case 'leggFrem': {
+      // Arbeidet med forslaget og avtalene er gjort, så tiden ligger fast når forslaget er lagt frem.
+      const T = M.kal.uke.tid;
+      const arbeid = Object.keys(S.reformForslag).length * T.reformTrinn + S.reformAvtaler.length * T.avtale;
+      return medTid(M, S, 'stortinget', T.leggFrem, () => {
+        const r = leggFrem(M, S);
+        if (!r?.feil) S.uke.annet += T.leggFrem + arbeid;
+        return r;
+      });
+    }
     case 'simuler': return simuler(M, S);
     case 'ksTilbud': {
       if (!erKsKvartal(M, S)) return { feil: 'KS-forhandlingene er om våren.' };
@@ -327,8 +400,65 @@ function utforTrekk(M, S, tr, meldinger = S.nyheter) {
       const mrd = +tr.mrd;
       if (!Number.isFinite(mrd) || mrd < 0 || mrd > 12 || ![null, undefined, 'eldre', 'skole'].includes(tr.oremerket)) return { feil: 'Ugyldig tilbud.' };
       if (S.kapital - koSummer(M, S).kapital < 1) return { feil: 'Du trenger 1 politisk kapital.' };
-      S.kapital -= 1;
-      return ksAvtale(M, S, mrd, tr.oremerket ?? null, meldinger);
+      return medTid(M, S, 'ks', M.kal.uke.tid.ks, () => {
+        S.kapital -= 1;
+        S.uke.annet += M.kal.uke.tid.ks;
+        return ksAvtale(M, S, mrd, tr.oremerket ?? null, meldinger);
+      });
+    }
+    case 'reis': {
+      if (!stedet(M, tr.til)) return { feil: 'Ukjent sted.' };
+      return medTid(M, S, tr.til, 0, () => null);
+    }
+    case 'sporretime': {
+      // Spørretimen er onsdag kl. 10. Kommer du tidlig, venter du. Klokka går ikke tilbake etterpå.
+      const U = M.kal.uke;
+      if (S.uke.gjort.sporretime) return { feil: 'Du har allerede vært i spørretimen.' };
+      const fram = tidBrukt(M, S) + reisetid(M, S.uke.sted, 'stortinget');
+      if (fram > U.sporretimeStart) return { feil: 'Spørretimen var onsdag kl. 10. Den rakk du ikke.' };
+      const vent = U.sporretimeStart - fram;
+      return medTid(M, S, 'stortinget', vent + U.tid.sporretime, () => {
+        S.uke.annet += vent + U.tid.sporretime;
+        S.uke.gjort.sporretime = true;
+        S.uke.gulv = U.sporretimeStart + U.tid.sporretime;
+        puls(M, S, 'mediestorm', -0.08, 1, 0, 'Spørretimen');
+        puls(M, S, 'tillit', 0.03, 2, 0, 'Spørretimen');
+        return null;
+      });
+    }
+    case 'intervju': {
+      if (S.uke.gjort.intervju) return { feil: 'Du har allerede vært i Dagsrevyen denne uka.' };
+      return medTid(M, S, 'medier', M.kal.uke.tid.intervju, () => {
+        S.uke.annet += M.kal.uke.tid.intervju;
+        S.uke.gjort.intervju = true;
+        puls(M, S, 'mediestorm', -0.25, 1, 0, 'Intervju i Dagsrevyen');
+        meldinger.push('Statsministeren forklarer seg i Dagsrevyen');
+        return null;
+      });
+    }
+    case 'partiet': {
+      if (S.uke.gjort.partiet) return { feil: 'Du har allerede møtt partiet denne uka.' };
+      return medTid(M, S, 'partiet', M.kal.uke.tid.partiet, () => {
+        S.uke.annet += M.kal.uke.tid.partiet;
+        S.uke.gjort.partiet = true;
+        S.kapital = Math.min(M.kal.kapital.maks, S.kapital + 1);
+        puls(M, S, 'partiro', 0.1, 2, 0, 'Møte på partikontoret');
+        return null;
+      });
+    }
+    case 'besok': {
+      const k = M.kommuneMap[tr.kommune], st = S.kommuner?.[tr.kommune];
+      if (!k || !st) return { feil: 'Ukjent kommune.' };
+      if (k.id === 'oslo') return { feil: 'Oslo er der du bor. Reis ut i landet.' };
+      if (S.uke.besokt.includes(tr.kommune)) return { feil: `Du har allerede vært i ${k.navn} denne uka.` };
+      return medTid(M, S, 'landet', M.kal.uke.tid.besok, () => {
+        S.uke.annet += M.kal.uke.tid.besok;
+        S.uke.besokt.push(tr.kommune);
+        st.misnoye = klem(st.misnoye - 0.5, -2, 3);
+        puls(M, S, 'tillit', 0.03, 2, 0, `Besøk i ${k.navn}`);
+        meldinger.push(`Statsministeren på besøk i ${k.navn}`);
+        return null;
+      });
     }
     case 'eiendomsskatt': {
       const st = S.kommuner[tr.kommune], k = M.kommuneMap[tr.kommune];
@@ -451,18 +581,13 @@ export function simuler(M, S) {
   const fraVis = S.sisteVis;
 
   // 1. Utfør spillerens handlinger.
-  const { kalender } = koSummer(M, S);
-  const over = Math.max(0, kalender - M.kal.kalender.plasser);
+  const brukt = tidBrukt(M, S);
   for (const h of S.ko) utforHandling(M, S, h, overskrifter, hendelser);
   S.ko = [];
   S.reformer = 0;
   overskrifter.push(...(S.nyheter || []));
   S.nyheter = [];
-  if (over > 0) {
-    puls(M, S, 'slitasje', 0.3 * over, 4, 0, 'Overbooket kalender');
-    puls(M, S, 'koalisjon', -0.4 * over, 2, 0, 'Overbooket kalender');
-    hendelser.push(`Du tok ${over} sak${over > 1 ? 'er' : ''} for mye. Netter på kontoret, og partnerne fikk høre om vedtakene i nyhetene.`);
-  }
+  ukeSlutt(M, S, brukt, overskrifter, hendelser);
 
   // 1b. Avstemninger som har ventet på opposisjonen: mistillit først, så reformforslaget.
   const mistillit = S.mistillit ? mistillitAvstemning(M, S, overskrifter, hendelser) : null;
@@ -527,6 +652,20 @@ export function simuler(M, S) {
     nyeSaker(M, S);
   }
   return rapport;
+}
+
+// Uka er over. Helgejobbing sliter, og en statsminister som ikke stiller i spørretimen, får høre det.
+function ukeSlutt(M, S, brukt, overskrifter, hendelser) {
+  const helg = Math.max(0, brukt - M.kal.uke.normal);
+  if (helg > 0) {
+    puls(M, S, 'slitasje', 0.1 * helg / 60, 4, 0, 'Helgejobbing');
+    hendelser.push(`Du jobbet ${varighet(helg)} i helgen. Det tærer på regjeringen.`);
+  }
+  if (!S.uke.gjort.sporretime && !S.utenSaker) {
+    puls(M, S, 'mediestorm', 0.1, 1, 0, 'Uteble fra spørretimen');
+    overskrifter.push('Statsministeren uteble fra spørretimen');
+  }
+  S.uke = nyUke();
 }
 
 // Hvor mange kvartaler spillet varer: en hel periode, eller ett år i Dagens utfordring.
@@ -889,7 +1028,6 @@ export function leggFrem(M, S) {
   const sum = koSummer(M, S);
   const kost = reformKost(S);
   if (S.kapital - sum.kapital < kost) return { feil: `Du trenger ${kost} politisk kapital.` };
-  if (sum.kalender + 1 > M.kal.kalender.plasser + M.kal.kalender.maksOverbooking) return { feil: 'Kalenderen er sprengt.' };
   S.kapital -= kost;
   S.reformer = (S.reformer || 0) + 1;
   const tekst = Object.entries(e).map(([id, d]) => {
@@ -1010,6 +1148,7 @@ export function migrer(M, S) {
   S.regjering ??= null; S.seter ??= null; S.skifter ||= [];
   S.allianser ||= { distrikt: [], storby: [] }; S.aaretsKommune ||= [];
   S.scenario ??= null;
+  S.uke ||= nyUke();
   return S;
 }
 
@@ -1403,15 +1542,27 @@ export function autoTrekk(M, S, av = { rolle: 'statsminister' }) {
     const tema = Object.entries(p.akser).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0][0];
     return [{ t: 'utspill', parti: av.parti, tema, av }];
   }
-  const ut = [];
-  let ledig = M.kal.kalender.plasser - koSummer(M, S).kalender;
+  // Autopiloten tar de brennende sakene på kontoret, men aldri så mange at den må jobbe i helgen.
+  // Den går i spørretimen når neste sak ville gjort at den kom for sent.
+  const ut = [], U = M.kal.uke;
+  let klokka = tidBrukt(M, S);
+  let sporretime = !!S.uke.gjort.sporretime;
+  const tilSporretime = () => {
+    if (sporretime || klokka + reisetid(M, S.uke.sted, 'stortinget') > U.sporretimeStart) return;
+    ut.push({ t: 'sporretime' });
+    klokka = U.sporretimeStart + U.tid.sporretime + reisetid(M, 'stortinget', 'kontoret');
+    sporretime = true;
+  };
   const brenner = S.aktive.filter((a) => a.parkertTil === undefined && a.heat >= 2 && !S.ko.some((h) => h.sak === a.id)).sort((p, q) => q.heat - p.heat);
   for (const a of brenner) {
     const sak = M.saker[a.id];
     const std = sak.valg.find((v) => v.standard) || sak.valg[0];
-    if (ledig > 0 && !std.kapital) { ut.push({ t: 'velg', sak: a.id, valg: std.id }); ledig--; }
-    else ut.push({ t: 'velg', sak: a.id, valg: 'del:ekspertgruppe' });
+    const tid = sakTid(M, S, { sak: a.id, valg: std.id });
+    if (klokka + tid > U.sporretimeStart) tilSporretime();
+    if (klokka + tid <= U.normal && !std.kapital) { ut.push({ t: 'velg', sak: a.id, valg: std.id }); klokka += tid; }
+    else { ut.push({ t: 'velg', sak: a.id, valg: 'del:ekspertgruppe' }); klokka += U.tid.deleger; }
   }
+  tilSporretime();
   if (erKsKvartal(M, S) && S.ks.aar !== aaret(S)) {
     const krav = ksKrav(M, S).map((r) => r.krav).sort((a, b) => a - b);
     ut.push({ t: 'ksTilbud', mrd: krav[Math.floor(krav.length / 2)], oremerket: null });

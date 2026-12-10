@@ -9,7 +9,24 @@
   "loftePoeng": 1.5,
   "dagens": { "poengPerProsent": 3 },
   "ettermale": { "robusthetPerProsent": 6 },
-  "kalender": { "plasser": 5, "maksOverbooking": 2 },
+  "uke": {
+    "beskrivelse": "Hvert kvartal spiller du én uke tett på. Tid i minutter fra mandag 08:00. En arbeidsdag er 08–18. Etter fredag kl. 18 jobber du i helgen, og det sliter.",
+    "dager": ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag"],
+    "dagLengde": 600,
+    "normal": 3000,
+    "maks": 3600,
+    "tid": { "sak": 180, "sakPerHete": 60, "deleger": 30, "statssekretaer": 60, "budsjettpost": 60, "avtale": 240, "reformTrinn": 60, "leggFrem": 120, "ks": 180, "sporretime": 60, "intervju": 120, "partiet": 240, "besok": 180 },
+    "sporretimeStart": 1320,
+    "steder": [
+      { "id": "kontoret", "navn": "Statsministerens kontor", "kort": "Kontoret", "ikon": "📥", "reise": 5, "x": 52, "y": 26, "tekst": "Innboksen. Saker tas her." },
+      { "id": "stortinget", "navn": "Stortinget", "kort": "Stortinget", "ikon": "🏛️", "reise": 5, "x": 52, "y": 58, "tekst": "Spørretimen onsdag kl. 10, avtaler med partiene og reformer." },
+      { "id": "finans", "navn": "Finansdepartementet", "kort": "Finans", "ikon": "💰", "reise": 5, "x": 30, "y": 46, "tekst": "Budsjettet. Hver post du endrer, tar en time." },
+      { "id": "ks", "navn": "Kommunenes hus (KS)", "kort": "KS", "ikon": "🏘️", "reise": 10, "x": 22, "y": 70, "tekst": "Forhandlingene med kommunene om våren." },
+      { "id": "partiet", "navn": "Partikontoret", "kort": "Partiet", "ikon": "📣", "reise": 10, "x": 72, "y": 38, "tekst": "Et møte med partiet gir ro og politisk kapital." },
+      { "id": "medier", "navn": "NRK Marienlyst", "kort": "NRK", "ikon": "📺", "reise": 15, "x": 14, "y": 16, "tekst": "Stiller du i Dagsrevyen, roer det mediene." },
+      { "id": "landet", "navn": "Rundt i landet", "kort": "Landet", "ikon": "✈️", "reise": 180, "x": 88, "y": 82, "tekst": "Besøk en kommune. Flyturen tar tre timer hver vei." }
+    ]
+  },
   "kapital": { "start": 10, "basis": 3, "maks": 15 },
   "graf": {
     "vekt": [0, 0.25, 0.5, 0.9],

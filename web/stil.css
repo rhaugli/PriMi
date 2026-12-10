@@ -99,7 +99,7 @@ main { max-width: 720px; margin: 0 auto; padding: 16px var(--kant-h) calc(150px 
 .hoved { background: var(--aksent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .hoved:hover { filter: brightness(1.08); }
 .sekundaer { background: var(--flate); border: 1px solid var(--linje); border-radius: 8px; padding: 9px 14px; cursor: pointer; }
-.faner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: repeat(6, 1fr); background: var(--flate); border-top: 1px solid var(--linje); padding-bottom: var(--bunn); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.faner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--flate); border-top: 1px solid var(--linje); padding-bottom: var(--bunn); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 .faner button { background: none; border: 0; padding: 6px 1px 8px; font-size: 10.5px; color: var(--dempet); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; position: relative; }
 .faner button[aria-current="page"] { color: var(--blekk); font-weight: 600; }
 .faner button[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; background: var(--aksent); border-radius: 0 0 3px 3px; }
@@ -313,3 +313,39 @@ button.aarsak:hover { border-color: var(--blekk); }
 .fordeling { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 4px 8px; border-radius: 8px; font-size: 14px; }
 .fordeling .vbar { grid-column: 1 / -1; height: 5px; background: var(--linje); border-radius: 3px; overflow: hidden; }
 .fordeling .vbar i { display: block; height: 100%; background: var(--aksent); }
+
+/* ---------- Uka: klokke, kart og steder ---------- */
+.nokkel b.helg { color: #FF8A80; }
+.uke { background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 12px 12px 26px; }
+.uke-klokke { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.uke-klokke b { font-family: var(--f-display); font-size: 24px; }
+.uke-klokke span { font-size: 13px; color: var(--dempet); }
+.ukebar { position: relative; height: 10px; border-radius: 5px; background: var(--flate-2); }
+.ukebar .fylt { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--info); }
+.ukebar .helg { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 5px 5px 0; background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--ned) 25%, transparent) 0 4px, transparent 4px 8px); }
+.ukebar .fast { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--varsel); z-index: 1; }
+.ukebar > span { position: absolute; top: 14px; font-size: 10.5px; color: var(--dempet); text-transform: uppercase; letter-spacing: .04em; }
+
+.kart { position: relative; height: 230px; border-radius: 12px; border: 1px solid var(--linje); overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 45% at 30% 105%, color-mix(in srgb, var(--info) 30%, transparent) 0 70%, transparent 71%),
+    radial-gradient(circle at 48% 48%, color-mix(in srgb, var(--blekk) 6%, transparent) 0 38%, transparent 39%),
+    var(--flate-2); }
+.kart::after { content: ""; position: absolute; left: 70%; top: 8%; bottom: 8%; border-left: 2px dashed var(--linje); }
+.kart-by { position: absolute; left: 44%; top: 82%; font-family: var(--f-display); font-style: italic; color: var(--dempet); font-size: 13px; }
+.pin { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; background: none; border: 0; padding: 2px; cursor: pointer; z-index: 2; }
+.pin-ikon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--flate); border: 2px solid var(--linje); font-size: 20px; box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.pin-navn { font-size: 11.5px; font-weight: 600; background: var(--flate); border-radius: 4px; padding: 0 4px; }
+.pin.her .pin-ikon { border-color: var(--aksent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--aksent) 25%, transparent); }
+.pin.her .pin-navn { background: var(--aksent); color: #fff; }
+.pin.fjern .pin-ikon { border-style: dashed; }
+
+.steder { display: flex; flex-direction: column; gap: 8px; }
+.sted { background: var(--flate); border: 1px solid var(--linje); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; font-size: 14px; }
+.sted.her { border-color: var(--aksent); box-shadow: inset 3px 0 0 var(--aksent); }
+.sted-topp { display: flex; align-items: center; gap: 8px; width: 100%; }
+.sted-topp b { flex: 1; min-width: 0; }
+.sted-ikon { font-size: 20px; }
+.sted .reis { background: none; border: 1px solid var(--linje); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.besok { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.besok select { flex: 1; min-width: 0; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--linje); background: var(--flate); color: var(--blekk); }

@@ -61,7 +61,7 @@ Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en 
 | Mappe | Innhold |
 |---|---|
 | `modell/arsakskart.json` | Årsakskartet: 169 variabler og 426 koblinger |
-| `modell/kalibrering.json` | Startverdier, enheter, budsjettspaker og vanskelighetsgrad |
+| `modell/kalibrering.json` | Startverdier, enheter, budsjettspaker og vanskelighetsgrad. Under `uke`: stedene, reisetidene og hvor lang tid hver handling tar |
 | `innhold/saker.json`, `saker-tilfeldige.json` | Sakene i innboksen, med valg og konsekvenser |
 | `innhold/stortinget.json` | Partiene, setene, standpunktene og kravene deres |
 | `innhold/regjering.json` | Statsrådene som sender deg saker |
@@ -86,6 +86,7 @@ Enspillerspill lagres i nettleseren. Et spill på mobilen og et spill på PC-en 
 | `verktoy/server-test.mjs` | Tester flerspillerserveren uten nett, med falsk klokke |
 | `verktoy/ordforer-test.mjs` | Ordførerne spiller selv: lobbyisme, allianser og Årets kommune, med alle kommuner |
 | `verktoy/dagens-test.mjs` | Dagens utfordring: oppsett per dato, aktuelle saker, avspilling og at ingen strategi vinner hver dag |
+| `verktoy/uke-test.mjs` | Uka: klokka, reisene, spørretimen, full uke og helgejobbing |
 | `verktoy/last.mjs` | Laster modell og innhold for verktøyene |
 | `MULTIPLAYER.md` | Flerspiller: hva som virker, og planen videre |
 
@@ -107,6 +108,15 @@ Spiller et helt flerspillerspill mot serverlogikken med falsk klokke: lobby, rol
 node verktoy/dagens-test.mjs
 ```
 Dagens utfordring: samme oppsett for samme dato, aktuelle saker fra dagen etter, avspilling og poengfordeling.
+
+```
+node verktoy/uke-test.mjs
+```
+Uka: at handlinger tar tid og skjer på riktig sted, at spørretimen venter til onsdag kl. 10, at en full uke avviser trekk uten å endre noe, og at alt kan spilles av.
+
+## Uka
+
+Hvert kvartal spiller statsministeren én arbeidsuke, mandag til fredag 08–18. Verden (økonomien, målingene, budsjettåret) går fortsatt kvartal for kvartal. Handlingene skjer på steder: saker på Kontoret, budsjettet på Finansdepartementet, avtaler, reformer og spørretimen i Stortinget, KS-forhandlingene i Kommunenes hus, Dagsrevyen på NRK, møter på Partikontoret og besøk rundt i landet. Å reise tar tid, og gjør du noe et annet sted, reiser du dit først. Spørretimen er onsdag kl. 10. Uteblir du, gir det dårlig presse. Etter fredag kl. 18 jobber du i helgen, og det sliter på regjeringen. Alle tider står i `modell/kalibrering.json` under `uke`.
 
 ## Dagens utfordring og aktuelle saker
 

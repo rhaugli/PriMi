@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PriMi – skisse B: Brettet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap">
+<style>
+  :root { --himmel: #FFF4DE; --gress: #9CCF7A; --gress-mork: #6FAA55; --vei: #EAD9B5; --vei-kant: #CDB98E; --blekk: #2E2A3B; --dempet: #6D6680; --kort: #FFFFFF; --rod: #D9472B; --gul: #F6C343; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--himmel); color: var(--blekk); font: 16px/1.4 Fredoka, system-ui, sans-serif; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .topp { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 8px; }
+  .topp h1 { font-size: 20px; font-weight: 700; margin: 0; flex: 1; }
+  .topp h1 small { display: block; font-size: 12px; font-weight: 500; color: var(--dempet); }
+  .pille { background: var(--kort); border: 2px solid var(--blekk); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 14px; box-shadow: 0 3px 0 var(--blekk); white-space: nowrap; }
+  .pille.knapp { background: var(--gul); }
+  .brett { display: block; width: calc(100% - 24px); max-width: 480px; margin: 4px auto 0; }
+  .brett .bygg { cursor: pointer; }
+  .brett .bygg:hover .vegg { filter: brightness(1.06); }
+  .brett text { font-family: Fredoka, system-ui, sans-serif; }
+  .melding { max-width: 480px; margin: 8px auto 0; padding: 0 16px; min-height: 22px; text-align: center; font-weight: 500; color: var(--dempet); font-size: 14px; }
+  .melding.feil { color: var(--rod); }
+  .inne { max-width: 480px; margin: 10px auto 0; padding: 0 12px; }
+  .inne-kort { background: var(--kort); border: 3px solid var(--blekk); border-radius: 20px; box-shadow: 0 6px 0 var(--blekk); overflow: hidden; animation: opp .35s cubic-bezier(.2, 1.4, .5, 1); }
+  @keyframes opp { from { transform: translateY(30px); opacity: 0; } }
+  .skilt { color: #fff; font-weight: 700; font-size: 18px; padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .skilt span { font-size: 13px; font-weight: 500; opacity: .9; }
+  .vert { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 14px 16px 6px; align-items: start; }
+  .ansikt { width: 76px; height: 76px; border-radius: 50%; border: 3px solid var(--blekk); display: grid; place-items: center; font-size: 42px; }
+  .boble { position: relative; background: #F4F0FA; border-radius: 14px; padding: 10px 12px; font-size: 15px; }
+  .boble::before { content: ""; position: absolute; left: -9px; top: 18px; border: 9px solid transparent; border-left: 0; border-right-color: #F4F0FA; }
+  .boble b { display: block; font-size: 13px; color: var(--dempet); font-weight: 500; }
+  .handlinger { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 16px; }
+  .handling { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; background: var(--gul); border: 2px solid var(--blekk); border-radius: 14px; padding: 12px 14px; font-weight: 600; box-shadow: 0 4px 0 var(--blekk); transition: transform .08s; }
+  .handling:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--blekk); }
+  .handling.gjort { background: #E6E2EE; color: var(--dempet); box-shadow: none; text-decoration: line-through; }
+  .handling .tid { background: var(--kort); border: 2px solid var(--blekk); border-radius: 999px; padding: 1px 9px; font-size: 13px; white-space: nowrap; }
+  .logg { max-width: 480px; margin: 16px auto 0; padding: 0 16px; font-size: 14px; color: var(--dempet); }
+  .logg p { margin: 4px 0; }
+  .logg b { color: var(--blekk); font-weight: 600; }
+  .faner { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--kort); border-top: 3px solid var(--blekk); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .faner button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; font-size: 11px; font-weight: 500; color: var(--dempet); padding: 2px 0; }
+  .faner button i { font-style: normal; font-size: 21px; }
+  .faner button.aktiv { color: var(--blekk); font-weight: 700; }
+  .tilbake { display: block; text-align: center; margin: 20px 0 0; color: var(--dempet); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="topp">
+  <h1>Høst 2027<small>Ap · 24,1 %</small></h1>
+  <span class="pille" id="kapital"></span>
+  <button class="pille knapp" data-ny>Ny uke ↻</button>
+</header>
+<svg class="brett" id="brett" viewBox="0 0 360 420" aria-label="Brettet"></svg>
+<p class="melding" id="melding"></p>
+<section class="inne" id="inne"></section>
+<section class="logg" id="logg"></section>
+<a class="tilbake" href="./">← Alle skissene</a>
+<nav class="faner">
+  <button class="aktiv"><i>🗺️</i>Uka</button><button><i>📥</i>Innboks</button><button><i>📊</i>Landet</button><button><i>💰</i>Budsjett</button><button><i>🏛️</i>Storting</button>
+</nav>
+<script type="module" src="b.js"></script>
+</body>
+</html>

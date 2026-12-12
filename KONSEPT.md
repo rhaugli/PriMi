@@ -3,7 +3,7 @@
 *Det er lett å styre et land. Helt til noen må betale regningen.*
 
 Levende konseptdokument. Oppdateres etter hvert som beslutninger tas.
-Status: **spillbar prototype (v0.8)** i nettleseren, med flerspiller. Kode på GitHub: rhaugli/PriMi.
+Status: **spillbar prototype (v0.9, «Brettet»)** i nettleseren, med flerspiller. Kode på GitHub: rhaugli/PriMi. Videre utvikling flyttes til utviklerens AI-fabrikk (Steam-produksjon).
 
 ---
 
@@ -114,6 +114,7 @@ Flere akser i stedet for én poengsum:
 - **Kronens reise:** vis hvor mange ganger staten tar del i den samme kronen.
 - Regjeringsmøter som dialogscener med statsråder som har egne agendaer.
 - Få nøkkeltall som standard, mer dybde når spilleren ber om det.
+- **Brettspill-stil (valgt 2026-12-12):** Uka er et brett der byggene står langs en vei, statsministeren er en brikke som går mellom dem, og en klokke midt på brettet viser uka. Inne i hvert bygg møter du en person som sier hvordan det står, med store knapper for det du kan gjøre der. Runde skrifter (Fredoka, Nunito), tykke streker, harde skygger, gul knappefarge. To andre retninger ble vurdert og forkastet: «Avisen» og «Situasjonsrommet» (skissene ligger i `web/skisser/`).
 
 ## 9. Teknologi (skisse)
 
@@ -166,6 +167,9 @@ Kvartal 1 ble spilt i chat 2026-12-02:
 | 2026-12-10 | v0.7: Dagens utfordring. Samme spill for alle samme dag (parti og scenario på rundgang), ett år langt, med dagens aktuelle saker fra innhold/aktuelt.json. Poeng = ettermæle + velgerne. Serveren spiller av trekkene og regner poengene selv, og viser plass, toppliste og hva de andre valgte i hver sak. Aktuelle saker kommer fra dagen etter at de legges inn, og trekkes aldri i vanlige spill. Det er svaret på at alle spill begynner likt, og veien til dagsaktuelle saker også i en Steam-versjon. |
 | 2026-12-10 | v0.8: Uka. Kalenderplassene er byttet ut med tid og steder, inspirert av hvordan klassiske livssimulatorer lar deg bruke ukas timer på å reise mellom steder. Verden går fortsatt per kvartal, men hvert kvartal spiller du én arbeidsuke med klokke. Saker, budsjett, Storting, KS, NRK, partiet og kommunebesøk skjer på hvert sitt sted, og reisen tar tid. Spørretimen onsdag kl. 10 er et fast punkt, og helgejobbing sliter. Det knytter systemene sammen: alt konkurrerer om de samme timene. |
 | 2026-12-09 | Balansen stilles nå inn med tilfeldige scenarier, slik spillerne møter spillet. Statskassen veier 6 i ettermælet: den ansvarlige har best ettermæle i 17 av 30 spill, populisten i 13. |
+| 2026-12-12 | Filene får versjonsmerke ved hver publisering, så mobilen ikke blander gamle og nye filer. |
+| 2026-12-12 | GUI-retning: «Brettet» (B) valgt blant tre klikkbare skisser. Uka er bygd om til et brett med gående brikke, klokke og en person i hvert bygg, og hele spillet har fått samme stil. På PC står personen og brettet side om side, på mobil står personen over brettet. Fra alle faner er det en knapp tilbake til brettet. |
+| 2026-12-12 | Ingen spiller nå. Bakoverkompatibilitet trengs ikke. Prosjektet pakkes ned og flyttes til utviklerens AI-fabrikk for videre utvikling mot Steam. |
 | 2026-12-03 | v0.5: Varsler på mobilen via ntfy (ny måned, påminnelse før fristen, mistillit, avis, valgnatt). Ordførerne kan sende lobbyister rett i statsministerens innboks og danne allianser (Distriktsopprøret, Storbyalliansen) som stemmer samlet i KS-forhandlingene. Hvert år kåres Årets kommune. |
 | 2026-12-03 | Balanse: statskassen teller mer i ettermælet (robusthetPerProsent 8 → 10). Populisten og den ansvarlige har nå best ettermæle i like mange spill (15 av 30 hver). Populisten vinner fortsatt valgene. Populært er ikke det samme som godt. |
 | 2026-12-03 | Regningen kommer: ny statsgjeld koster renter, og underskudd som skyldes politikken (inkludert oljepenger over dagens uttak) gir inflasjon og svekker handlingsregelen, som gir høyere rente. Ettermælet teller statens formue. Robottestene feiler hvis én strategi har best ettermæle i 90 % av spillene. |

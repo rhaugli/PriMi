@@ -348,19 +348,32 @@ button.aarsak:hover { border-color: var(--blekk); }
 .brikke-pm { fill: #D9472B; stroke: #2E2A3B; stroke-width: 2.5; }
 .brikke-tekst { font-size: 9px; font-weight: 700; text-anchor: middle; fill: #fff; }
 
+.uka-oppsett { display: flex; flex-direction: column; gap: 14px; }
+/* På mobil: personen øverst, så brettet, så hjelpeteksten. */
+.uka-side { display: contents; }
+.uka-side .hjelp { order: 2; }
+/* På PC står personen og brettet side om side, så alt får plass uten å rulle. */
+@media (min-width: 820px) {
+  main.bred { max-width: 1080px; }
+  .uka-side { display: flex; flex-direction: column; gap: 14px; }
+  .uka-oppsett { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: start; }
+  /* Brettet krymper så det får plass i høyden mellom topplinjen og knappene nederst. */
+  .uka-oppsett .brett { max-width: none; width: min(100%, max(320px, calc((100dvh - 270px) * 360 / 420))); justify-self: center; }
+}
 .inne { background: var(--flate); border: 3px solid var(--strek); border-radius: 20px; box-shadow: 0 6px 0 var(--skygge); overflow: hidden; }
+.inne.underveis { visibility: hidden; animation: none; }
 @media (prefers-reduced-motion: no-preference) {
   .inne { animation: inn-bygg .35s cubic-bezier(.2, 1.4, .5, 1); }
   @keyframes inn-bygg { from { transform: translateY(30px); opacity: 0; } }
 }
-.skilt { color: #fff; font-family: var(--f-display); font-weight: 600; font-size: 18px; padding: 8px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.skilt { color: #fff; font-family: var(--f-display); font-weight: 600; font-size: 17px; padding: 7px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .skilt span { font-size: 13px; font-weight: 500; opacity: .9; white-space: nowrap; }
-.vert { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 14px 16px 6px; align-items: start; }
-.vert-ansikt { width: 72px; height: 72px; border-radius: 50%; border: 3px solid var(--strek); display: grid; place-items: center; font-size: 40px; }
+.vert { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 12px 14px 4px; align-items: start; }
+.vert-ansikt { width: 60px; height: 60px; border-radius: 50%; border: 3px solid var(--strek); display: grid; place-items: center; font-size: 34px; }
 .boble { position: relative; background: var(--flate-2); border-radius: 14px; padding: 10px 12px; font-size: 15px; }
 .boble::before { content: ""; position: absolute; left: -9px; top: 18px; border: 9px solid transparent; border-left: 0; border-right-color: var(--flate-2); }
 .boble b { display: block; font-size: 13px; color: var(--dempet); font-weight: 600; }
-.handlinger { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px 16px; }
+.handlinger { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 14px; }
 .handling { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--gul); color: #2E2A3B; border: 2px solid var(--strek); border-radius: 14px; padding: 12px 14px; font-family: var(--f-display); font-weight: 600; font-size: 16px; box-shadow: 0 4px 0 var(--skygge); cursor: pointer; }
 .handling.apne { background: var(--flate); color: var(--blekk); }
 .handling .tid { background: #fff; color: #2E2A3B; border: 2px solid var(--strek); border-radius: 999px; padding: 1px 9px; font-size: 13px; white-space: nowrap; }
@@ -377,6 +390,8 @@ h1, h2, h3, .kvartal { font-weight: 600; }
 .sekundaer { border-radius: 12px; font-weight: 600; }
 .hoved:active, .sekundaer:active, .handling:active, .lukk:active, .trinn button:active, .stemmeknapper button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--skygge); }
 .handlingslinje { border-top: 2px solid var(--strek); }
+.ko-tekst { flex: 1; }
+.til-brettet { white-space: nowrap; padding: 8px 12px; }
 .faner { border-top: 3px solid var(--strek); }
 .faner button { font-family: var(--f-display); font-size: 11px; }
 .fane-ikon { font-size: 21px; }

@@ -108,6 +108,9 @@ function tegn() {
   // Uka (kartet og klokka) er statsministerens. De andre rollene har ikke klokke.
   $('#fane-uka').hidden = r !== 'statsminister';
   if (fane === 'uka' && r !== 'statsminister') fane = 'innboks';
+  // Fra de andre fanene kommer du rett tilbake til brettet.
+  $('#til-brettet').hidden = fane === 'uka' || r !== 'statsminister';
+  $('#innhold').classList.toggle('bred', fane === 'uka');
   ({ uka: tegnUka, innboks: forste[2], landet: tegnLandet, budsjett: tegnBudsjett, storting: tegnStorting, kommuner: tegnKommuner, logg: tegnArkiv })[fane]();
   document.querySelectorAll('.faner button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.fane === fane));
   document.querySelectorAll('.faner button[aria-current]').forEach((b) => b.setAttribute('aria-current', 'page'));
@@ -296,6 +299,16 @@ function tegnUka() {
   }).join('');
   const sp = stedHandlinger(her);
   $('#innhold').innerHTML = `
+    <div class="uka-oppsett">
+    <div class="uka-side">
+    <section class="inne${brettVist.plass !== mal.plass ? ' underveis' : ''}" id="inne">
+      <div class="skilt" style="background:${her.farge}">${her.ikon} ${esc(her.navn)}<span>Du er her</span></div>
+      <div class="vert"><div class="vert-ansikt" style="background:color-mix(in srgb, ${her.farge} 22%, var(--flate))">${her.vert.ansikt}</div>
+        <p class="boble"><b>${esc(her.vert.navn)}, ${esc(her.vert.rolle)}</b>${sp.replikk}</p></div>
+      ${sp.knapper ? `<div class="handlinger">${sp.knapper}</div>` : ''}
+    </section>
+    <p class="hjelp">Trykk på et bygg for å gå dit. Arbeidsuka er mandag til fredag, 08–18. Gjør du noe et annet sted, går du dit først. Jobber du i helgen, sliter det på regjeringen.</p>
+    </div>
     <svg class="brett" viewBox="0 0 360 420" aria-label="Brettet">
       <rect x="2" y="2" width="356" height="416" rx="28" class="gress"/>
       <path d="${vei}" class="vei-kant"/><path d="${vei}" class="vei"/><path d="${vei}" class="vei-strek"/>
@@ -314,13 +327,7 @@ function tegnUka() {
       ${bygg}
       <g id="brikke"><ellipse cx="0" cy="9" rx="10" ry="3.5" class="brikke-skygge"/><circle r="11" class="brikke-pm"/><text y="3.5" class="brikke-tekst">PM</text></g>
     </svg>
-    <section class="inne" id="inne"${brettVist.plass !== mal.plass ? ' hidden' : ''}>
-      <div class="skilt" style="background:${her.farge}">${her.ikon} ${esc(her.navn)}<span>Du er her</span></div>
-      <div class="vert"><div class="vert-ansikt" style="background:color-mix(in srgb, ${her.farge} 22%, var(--flate))">${her.vert.ansikt}</div>
-        <p class="boble"><b>${esc(her.vert.navn)}, ${esc(her.vert.rolle)}</b>${sp.replikk}</p></div>
-      ${sp.knapper ? `<div class="handlinger">${sp.knapper}</div>` : ''}
-    </section>
-    <p class="hjelp">Trykk på et bygg for å gå dit. Arbeidsuka er mandag til fredag, 08–18. Gjør du noe et annet sted, går du dit først. Jobber du i helgen, sliter det på regjeringen.</p>`;
+    </div>`;
   vis(brettVist);
   // Gå langs veien (korteste vei) mens klokka går. Brikka hopper litt for hvert skritt.
   cancelAnimationFrame(brettAnim);
@@ -335,7 +342,7 @@ function tegnUka() {
     brettVist = { plass: fra.plass + d * e, min: fra.min + (mal.min - fra.min) * e };
     vis(brettVist, Math.abs(Math.sin(t * Math.PI * Math.max(2, Math.abs(d) / 30))) * 4);
     if (t < 1) brettAnim = requestAnimationFrame(steg);
-    else { brettVist = { ...mal }; const inne = $('#inne'); if (inne) inne.hidden = false; }
+    else { brettVist = { ...mal }; $('#inne')?.classList.remove('underveis'); }
   };
   brettAnim = requestAnimationFrame(steg);
 }
@@ -1176,6 +1183,7 @@ function bindHendelser() {
     document.getElementById('s-' + id)?.focus();
   });
 
+  $('#til-brettet').addEventListener('click', () => { fane = 'uka'; tegn(); window.scrollTo(0, 0); });
   $('#avslutt').addEventListener('click', () => {
     if (S.ferdig) return slutt();
     if (mp) return klar();

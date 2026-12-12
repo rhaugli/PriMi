@@ -118,6 +118,8 @@ Uka: at handlinger tar tid og skjer på riktig sted, at spørretimen venter til 
 
 Hvert kvartal spiller statsministeren én arbeidsuke, mandag til fredag 08–18. Verden (økonomien, målingene, budsjettåret) går fortsatt kvartal for kvartal. Handlingene skjer på steder: saker på Kontoret, budsjettet på Finansdepartementet, avtaler, reformer og spørretimen i Stortinget, KS-forhandlingene i Kommunenes hus, Dagsrevyen på NRK, møter på Partikontoret og besøk rundt i landet. Å reise tar tid, og gjør du noe et annet sted, reiser du dit først. Spørretimen er onsdag kl. 10. Uteblir du, gir det dårlig presse. Etter fredag kl. 18 jobber du i helgen, og det sliter på regjeringen. Alle tider står i `modell/kalibrering.json` under `uke`.
 
+Uka vises som et brettspill: byggene står langs en vei rundt brettet, brikka (PM) går dit du trykker, og klokka midt på brettet viser uka. Inne i hvert bygg møter du en person (`vert`) som sier hvordan det står. Hvert sted har `farge`, `plass` (hvor langs veien bygget står) og `vert` i kalibreringen. Hele spillet bruker samme brettspill-stil (Fredoka og Nunito, tykke streker og harde skygger). De tre stilskissene ligger i `web/skisser/`.
+
 ## Dagens utfordring og aktuelle saker
 
 Hver dag får alle samme spill: partiet og scenarioet går på rundgang etter datoen, og de to nyeste sakene i `innhold/aktuelt.json` ligger i innboksen. Spillet varer ett år. Poengene er ettermælet pluss velgerne (3 poeng per prosentpoeng over en statsminister som ikke gjør noe). Serveren spiller av trekkene og regner poengene selv, og første innsending per nettleser og dag teller.

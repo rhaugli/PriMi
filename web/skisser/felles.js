@@ -37,7 +37,7 @@ export const STEDER = [
       { id: 'parti', tekst: 'Hold partimøte', tid: 240, kapital: 1, effekt: 'Stående applaus i Folkets hus. +1 kapital.' },
     ] },
   { id: 'medier', navn: 'NRK Marienlyst', kort: 'NRK', ikon: '📺', farge: '#2F5E8E', reise: 15, x: 14, y: 16,
-    vert: { navn: 'Fredrik Solvang', rolle: 'programleder', ansikt: '🎙️' },
+    vert: { navn: 'Sofie Skarp', rolle: 'programleder', ansikt: '👩‍🦰' },
     replikk: 'Vi har plass i Dagsrevyen i kveld. Tør du?',
     handlinger: [
       { id: 'intervju', tekst: 'Stille i Dagsrevyen', tid: 120, storm: -0.8, effekt: 'Rolig intervju. Mediestormen legger seg litt.' },

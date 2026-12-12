@@ -178,7 +178,7 @@ function tegnInnboks() {
 }
 
 // ---------- Uka ----------
-// Kartet over stedene og klokka. Å trykke på et sted reiser dit. Handlinger andre steder reiser deg automatisk.
+// Brettet med stedene og klokka. Å trykke på et bygg går dit. Handlinger andre steder tar deg dit automatisk.
 
 const klokkeKort = (min) => motor.klokke(M, min).replace(/^(\S{3})\S*/, '$1');
 function ukeTekst() {
@@ -190,78 +190,176 @@ function ukeTekst() {
   return `${tid}${egne || del ? ` · ${egne} ${egne === 1 ? 'sak' : 'saker'} tatt${del ? `, ${del} delegert` : ''}` : ''}`;
 }
 
+// Hva verten på hvert sted sier, og hva du kan gjøre der.
 function stedHandlinger(s) {
-  const U = M.kal.uke, g = S.uke.gjort;
-  const knapp = (t, tekst, tid, ekstra = '') => `<button class="sekundaer" type="button" data-uke="${t}"${ekstra}>${tekst} · ${motor.varighet(tid)}</button>`;
-  const apne = (f, tekst) => `<button class="sekundaer" type="button" data-til-fane="${f}">${tekst} →</button>`;
+  const U = M.kal.uke, g = S.uke.gjort, brukt = motor.tidBrukt(M, S);
+  const knapp = (t, tekst, tid, ekstra = '') => `<button class="handling" type="button" data-uke="${t}"><span>${tekst}</span><span class="tid">⏱ ${motor.varighet(tid)}${ekstra}</span></button>`;
+  const apne = (f, tekst) => `<button class="handling apne" type="button" data-til-fane="${f}"><span>${tekst}</span><span class="tid">→</span></button>`;
   if (s.id === 'kontoret') {
-    const n = S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id)).length;
-    return `<p>${n ? `${n} saker venter på deg.` : 'Innboksen er ryddet.'}</p>${apne('innboks', 'Åpne innboksen')}`;
+    const venter = S.aktive.filter((a) => a.parkertTil === undefined && !S.ko.some((h) => h.sak === a.id));
+    const brenner = venter.filter((a) => a.heat >= 3).length;
+    return { replikk: venter.length ? `${venter.length} ${venter.length === 1 ? 'sak venter' : 'saker venter'}${brenner ? `, og ${brenner} brenner` : ''}. Hva tar du selv?` : 'Innboksen er tom. Det har aldri skjedd før!',
+      knapper: apne('innboks', '📥 Åpne innboksen') };
   }
   if (s.id === 'stortinget') {
-    const fram = motor.tidBrukt(M, S) + motor.reisetid(M, S.uke.sted, 'stortinget');
-    const spt = g.sporretime ? '<p class="opp">✓ Du stilte i spørretimen.</p>'
-      : fram > U.sporretimeStart ? '<p class="ned">Spørretimen var onsdag kl. 10. Du rakk den ikke.</p>'
-      : `<p>Spørretimen er onsdag kl. 10. Kommer du tidlig, venter du.</p>${knapp('sporretime', 'Gå i spørretimen', U.tid.sporretime)}`;
-    return `${spt}${apne('storting', 'Reformer og avtaler')}`;
+    const fram = brukt + motor.reisetid(M, S.uke.sted, 'stortinget');
+    if (g.sporretime) return { replikk: 'Godt svart i spørretimen! Reformer og avtaler finner du i salen.', knapper: apne('storting', '🏛️ Reformer og avtaler') };
+    if (fram > U.sporretimeStart) return { replikk: 'Spørretimen var onsdag klokka ti. Opposisjonen la godt merke til at du ikke kom.', knapper: apne('storting', '🏛️ Reformer og avtaler') };
+    return { replikk: 'Spørretimen er onsdag klokka ti. Kommer du tidlig, må du vente.',
+      knapper: knapp('sporretime', 'Møt i spørretimen', U.tid.sporretime, fram < U.sporretimeStart ? ' · venter til ons 10' : '') + apne('storting', '🏛️ Reformer og avtaler') };
   }
   if (s.id === 'finans') {
     return motor.erBudsjettKvartal(M, S)
-      ? `<p>Budsjettet er åpent. Hver post du endrer, tar ${motor.varighet(U.tid.budsjettpost)}.</p>${apne('budsjett', 'Åpne budsjettet')}`
-      : '<p class="noyt">Budsjettet er låst. Det åpner om våren og høsten.</p>';
+      ? { replikk: `Budsjettet er åpent. Hver post du endrer, tar ${motor.varighet(U.tid.budsjettpost)} å regne på.`, knapper: apne('budsjett', '💰 Åpne budsjettet') }
+      : { replikk: 'Budsjettet er låst. Kom tilbake til vår- eller høstbudsjettet.', knapper: '' };
   }
   if (s.id === 'ks') {
     return motor.erKsKvartal(M, S) && S.ks.aar !== motor.aaret(S)
-      ? `<p>KS venter på tilbudet ditt. Forhandlingen tar ${motor.varighet(U.tid.ks)}.</p>${apne('kommuner', 'Til forhandlingene')}`
-      : '<p class="noyt">Ingen forhandlinger nå. De er om våren.</p>';
+      ? { replikk: `Kommunene venter på tilbudet ditt. Forhandlingene tar ${motor.varighet(U.tid.ks)}.`, knapper: apne('kommuner', '🏘️ Til forhandlingene') }
+      : { replikk: 'Ingen forhandlinger nå. Vi ses til våren!', knapper: '' };
   }
   if (s.id === 'partiet') {
-    return g.partiet ? '<p class="opp">✓ Du har møtt partiet denne uka.</p>'
-      : `<p>Et møte gir ro i partiet og 1 politisk kapital.</p>${knapp('partiet', 'Møt partiet', U.tid.partiet)}`;
+    return g.partiet ? { replikk: 'Takk for møtet! Grasrota er fornøyd en stund.', knapper: '' }
+      : { replikk: 'Grasrota vil se deg. Et møte gir ro i partiet og 1 politisk kapital.', knapper: knapp('partiet', 'Hold partimøte', U.tid.partiet) };
   }
   if (s.id === 'medier') {
-    return g.intervju ? '<p class="opp">✓ Du har vært i Dagsrevyen denne uka.</p>'
-      : `<p>Et intervju roer mediene, men tar en ettermiddag.</p>${knapp('intervju', 'Stille i Dagsrevyen', U.tid.intervju)}`;
+    return g.intervju ? { replikk: 'Takk for sist! Du er velkommen tilbake neste uke.', knapper: '' }
+      : { replikk: 'Vi har plass i Dagsrevyen i kveld. Tør du?', knapper: knapp('intervju', 'Stille i Dagsrevyen', U.tid.intervju) };
   }
   if (s.id === 'landet') {
     const liste = M.kommuner.filter(synligKommune).map((k) => ({ k, st: S.kommuner[k.id] }))
       .filter((x) => x.k.id !== 'oslo' && !S.uke.besokt.includes(x.k.id)).sort((a, b) => b.st.misnoye - a.st.misnoye);
     const besokt = S.uke.besokt.map((id) => M.kommuneMap[id].navn);
-    return `${besokt.length ? `<p class="opp">✓ Besøkt: ${esc(besokt.join(', '))}</p>` : ''}
-      <p>Et besøk gjør kommunen mer fornøyd med staten. De mest misfornøyde står øverst.</p>
-      <div class="besok"><select id="besok-kommune" aria-label="Kommune">${liste.map((x) => `<option value="${x.k.id}">${esc(x.k.navn)} · ${esc(misnoyeTekst(x.st.misnoye))}</option>`).join('')}</select>
-      ${knapp('besok', 'Besøk', U.tid.besok)}</div>`;
+    return { replikk: `${besokt.length ? `Fint i ${esc(besokt.join(' og '))}! ` : ''}Hvor skal vi fly? De mest misfornøyde kommunene står øverst.`,
+      knapper: `<select id="besok-kommune" class="besok-valg" aria-label="Kommune">${liste.map((x) => `<option value="${x.k.id}">${esc(x.k.navn)} · ${esc(misnoyeTekst(x.st.misnoye))}</option>`).join('')}</select>
+        ${knapp('besok', 'Besøk kommunen', U.tid.besok)}` };
   }
-  return '';
+  return { replikk: '', knapper: '' };
+}
+
+// Brettet: byggene står langs en vei rundt brettet, og klokka midt på viser uka.
+// Veien er et avrundet rektangel (x 76–284, y 82–338, hjørner med radius 36). «plass» i kalibreringen er avstanden
+// langs veien fra øverst til venstre, med klokka. Brikka og klokka går fra det brettet viste sist, til spillets tilstand.
+const VEI = { x0: 76, x1: 284, y0: 82, y1: 338, r: 36 };
+const URET = { x: 180, y: 196, r: 60 };
+let brettVist = null, brettAnim = 0;
+
+function veiLengde() { const { x0, x1, y0, y1, r } = VEI; return 2 * (x1 - x0 - 2 * r) + 2 * (y1 - y0 - 2 * r) + 2 * Math.PI * r; }
+// Punktet på veien en avstand inn, og retningen ut fra brettet der.
+function veiPunkt(d) {
+  const { x0, x1, y0, y1, r } = VEI, L = veiLengde(), bue = (Math.PI * r) / 2;
+  const b = x1 - x0 - 2 * r, h = y1 - y0 - 2 * r;
+  d = ((d % L) + L) % L;
+  const deler = [
+    [b, (t) => ({ x: x0 + r + t, y: y0, nx: 0, ny: -1 })],
+    [bue, (t) => hjorne(x1 - r, y0 + r, -Math.PI / 2 + t / r)],
+    [h, (t) => ({ x: x1, y: y0 + r + t, nx: 1, ny: 0 })],
+    [bue, (t) => hjorne(x1 - r, y1 - r, t / r)],
+    [b, (t) => ({ x: x1 - r - t, y: y1, nx: 0, ny: 1 })],
+    [bue, (t) => hjorne(x0 + r, y1 - r, Math.PI / 2 + t / r)],
+    [h, (t) => ({ x: x0, y: y1 - r - t, nx: -1, ny: 0 })],
+    [bue, (t) => hjorne(x0 + r, y0 + r, Math.PI + t / r)],
+  ];
+  for (const [len, f] of deler) { if (d <= len) return f(d); d -= len; }
+  return deler[0][1](0);
+}
+function hjorne(cx, cy, v) { return { x: cx + VEI.r * Math.cos(v), y: cy + VEI.r * Math.sin(v), nx: Math.cos(v), ny: Math.sin(v) }; }
+
+// Uret: uka rundt skiva, fra toppen og med klokka.
+const urVinkel = (min) => (Math.min(min, M.kal.uke.maks) / M.kal.uke.maks) * 2 * Math.PI;
+const urPunkt = (r, v) => [+(URET.x + r * Math.sin(v)).toFixed(2), +(URET.y - r * Math.cos(v)).toFixed(2)];
+function urBue(r0, r1, v0, v1) {
+  const stor = v1 - v0 > Math.PI ? 1 : 0;
+  const [a, b] = urPunkt(r1, v0), [c, d] = urPunkt(r1, v1), [e, f] = urPunkt(r0, v1), [g, h] = urPunkt(r0, v0);
+  return `M${a} ${b} A${r1} ${r1} 0 ${stor} 1 ${c} ${d} L${e} ${f} A${r0} ${r0} 0 ${stor} 0 ${g} ${h} Z`;
 }
 
 function tegnUka() {
-  const U = M.kal.uke, brukt = motor.tidBrukt(M, S), her = S.uke.sted;
-  const pst = (m) => `${Math.min(100, (m / U.maks) * 100).toFixed(1)}%`;
-  const dager = U.dager.map((d, i) => `<span style="left:${pst(i * U.dagLengde)}">${esc(d.slice(0, 3))}</span>`).join('');
-  const pins = U.steder.map((s) => `<button type="button" class="pin${s.id === her ? ' her' : ''}${s.id === 'landet' ? ' fjern' : ''}" style="left:${s.x}%;top:${s.y}%" data-reis="${s.id}" aria-label="${esc(s.navn)}">
-      <span class="pin-ikon">${s.ikon}</span><span class="pin-navn">${esc(s.kort)}</span></button>`).join('');
-  const kort = U.steder.map((s) => {
-    const reise = motor.reisetid(M, her, s.id);
-    return `<div class="sted${s.id === her ? ' her' : ''}">
-      <div class="sted-topp"><span class="sted-ikon">${s.ikon}</span><b>${esc(s.navn)}</b>
-        ${s.id === her ? '<span class="brikke ny">Du er her</span>' : `<button class="reis" type="button" data-reis="${s.id}">Reis hit · ${motor.varighet(reise)}</button>`}</div>
-      ${stedHandlinger(s)}</div>`;
+  const U = M.kal.uke, brukt = motor.tidBrukt(M, S), her = motor.stedet(M, S.uke.sted);
+  const mal = { plass: her.plass, min: brukt };
+  // Ny uke eller nytt spill: ingen gåtur fra forrige uke.
+  if (!brettVist || brukt < brettVist.min - 600) brettVist = { ...mal };
+  const L = veiLengde(), vei = `M${VEI.x0 + VEI.r} ${VEI.y0} H${VEI.x1 - VEI.r} A${VEI.r} ${VEI.r} 0 0 1 ${VEI.x1} ${VEI.y0 + VEI.r} V${VEI.y1 - VEI.r} A${VEI.r} ${VEI.r} 0 0 1 ${VEI.x1 - VEI.r} ${VEI.y1} H${VEI.x0 + VEI.r} A${VEI.r} ${VEI.r} 0 0 1 ${VEI.x0} ${VEI.y1 - VEI.r} V${VEI.y0 + VEI.r} A${VEI.r} ${VEI.r} 0 0 1 ${VEI.x0 + VEI.r} ${VEI.y0} Z`;
+  const dager = U.dager.map((d, i) => {
+    const v0 = urVinkel(i * U.dagLengde), v1 = urVinkel((i + 1) * U.dagLengde), [x, y] = urPunkt(URET.r - 9, (v0 + v1) / 2);
+    return `<path d="${urBue(URET.r - 18, URET.r, v0, v1)}" class="${i >= U.normal / U.dagLengde ? 'ur-helg' : i % 2 ? 'ur-dag2' : 'ur-dag'}"/>
+      <text x="${x}" y="${y + 3.5}" class="ur-tekst">${esc(d.slice(0, 2))}</text>`;
   }).join('');
+  const [sx, sy] = urPunkt(URET.r + 12, urVinkel(U.sporretimeStart));
+  const bygg = U.steder.map((s) => {
+    const p = veiPunkt(s.plass);
+    return `<g class="bygg${s.id === her.id ? ' her' : ''}" data-reis="${s.id}" transform="translate(${(p.x + p.nx * 40).toFixed(1)} ${(p.y + p.ny * 40).toFixed(1)})" role="button" aria-label="${esc(s.navn)}">
+      <rect x="-27" y="-14" width="54" height="36" rx="4" class="vegg"/>
+      <path d="M-31 -12 L0 -32 L31 -12 Z" fill="${s.farge}" class="tak"/>
+      <text y="5" font-size="15" text-anchor="middle">${s.ikon}</text>
+      <text y="18" class="bygg-navn">${esc(s.kort)}</text></g>`;
+  }).join('');
+  const sp = stedHandlinger(her);
   $('#innhold').innerHTML = `
-    <div class="uke">
-      <div class="uke-klokke"><b>${esc(motor.klokke(M, brukt))}</b><span>${esc(ukeTekst())}</span></div>
-      <div class="ukebar" aria-hidden="true">
-        <div class="helg" style="left:${pst(U.normal)}"></div>
-        <div class="fylt" style="width:${pst(brukt)}"></div>
-        <div class="fast" style="left:${pst(U.sporretimeStart)}" title="Spørretimen"></div>
-        ${dager}
-      </div>
-    </div>
-    <div class="kart" role="group" aria-label="Kart">${pins}<span class="kart-by">Oslo</span></div>
-    <p class="seksjon-tittel">Hvor vil du være?</p>
-    <div class="steder">${kort}</div>
-    <p class="hjelp">Arbeidsuka er mandag til fredag, 08–18. Gjør du noe et annet sted enn der du er, reiser du dit først. Jobber du i helgen, sliter det på regjeringen. Avslutter du uka, går resten av kvartalet sin gang.</p>`;
+    <svg class="brett" viewBox="0 0 360 420" aria-label="Brettet">
+      <rect x="2" y="2" width="356" height="416" rx="28" class="gress"/>
+      <path d="${vei}" class="vei-kant"/><path d="${vei}" class="vei"/><path d="${vei}" class="vei-strek"/>
+      ${[[104, 112], [256, 112], [98, 250], [262, 250]].map(([x, y]) => `<text x="${x}" y="${y}" font-size="16" text-anchor="middle">🌳</text>`).join('')}
+      <circle cx="${URET.x}" cy="${URET.y}" r="${URET.r + 6}" class="ur-skive"/>
+      ${dager}
+      <path id="ur-brukt" class="ur-brukt"/>
+      <text x="${sx}" y="${sy + 4}" font-size="11" text-anchor="middle">🏛️</text>
+      <line id="ur-viser" x1="${URET.x}" y1="${URET.y}" class="ur-viser"/>
+      <circle cx="${URET.x}" cy="${URET.y}" r="26" class="ur-midt"/>
+      <text id="ur-dag" x="${URET.x}" y="${URET.y - 8}" class="ur-dagnavn"></text>
+      <text id="ur-tid" x="${URET.x}" y="${URET.y + 12}" class="ur-tid"></text>
+      <circle cx="${URET.x}" cy="${URET.y}" r="3.5" class="ur-nav"/>
+      <text id="ur-igjen" x="${URET.x}" y="290" class="ur-igjen"></text>
+      <text x="${URET.x}" y="307" class="ur-under">${esc(sporretimeTekst())}</text>
+      ${bygg}
+      <g id="brikke"><ellipse cx="0" cy="9" rx="10" ry="3.5" class="brikke-skygge"/><circle r="11" class="brikke-pm"/><text y="3.5" class="brikke-tekst">PM</text></g>
+    </svg>
+    <section class="inne" id="inne"${brettVist.plass !== mal.plass ? ' hidden' : ''}>
+      <div class="skilt" style="background:${her.farge}">${her.ikon} ${esc(her.navn)}<span>Du er her</span></div>
+      <div class="vert"><div class="vert-ansikt" style="background:color-mix(in srgb, ${her.farge} 22%, var(--flate))">${her.vert.ansikt}</div>
+        <p class="boble"><b>${esc(her.vert.navn)}, ${esc(her.vert.rolle)}</b>${sp.replikk}</p></div>
+      ${sp.knapper ? `<div class="handlinger">${sp.knapper}</div>` : ''}
+    </section>
+    <p class="hjelp">Trykk på et bygg for å gå dit. Arbeidsuka er mandag til fredag, 08–18. Gjør du noe et annet sted, går du dit først. Jobber du i helgen, sliter det på regjeringen.</p>`;
+  vis(brettVist);
+  // Gå langs veien (korteste vei) mens klokka går. Brikka hopper litt for hvert skritt.
+  cancelAnimationFrame(brettAnim);
+  if (brettVist.plass === mal.plass && brettVist.min === mal.min) return;
+  const fra = { ...brettVist };
+  let d = (((mal.plass - fra.plass) % L) + L) % L;
+  if (d > L / 2) d -= L;
+  const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1800, 400 + Math.abs(d) * 2.4);
+  const t0 = performance.now();
+  const steg = (na) => {
+    const t = Math.min(1, (na - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    brettVist = { plass: fra.plass + d * e, min: fra.min + (mal.min - fra.min) * e };
+    vis(brettVist, Math.abs(Math.sin(t * Math.PI * Math.max(2, Math.abs(d) / 30))) * 4);
+    if (t < 1) brettAnim = requestAnimationFrame(steg);
+    else { brettVist = { ...mal }; const inne = $('#inne'); if (inne) inne.hidden = false; }
+  };
+  brettAnim = requestAnimationFrame(steg);
+}
+
+function sporretimeTekst() {
+  const U = M.kal.uke;
+  if (S.uke.gjort.sporretime) return '✓ Spørretimen er unnagjort';
+  return motor.tidBrukt(M, S) > U.sporretimeStart ? '✗ Du rakk ikke spørretimen' : '🏛️ Spørretime onsdag kl. 10';
+}
+
+// Flytter brikka og stiller klokka på brettet uten å tegne alt på nytt.
+function vis(v, hopp = 0) {
+  const b = $('#brikke');
+  if (!b) return;
+  const p = veiPunkt(v.plass), U = M.kal.uke, min = Math.round(v.min);
+  b.setAttribute('transform', `translate(${p.x.toFixed(1)} ${(p.y - hopp).toFixed(1)})`);
+  const vk = urVinkel(min), [x, y] = urPunkt(URET.r - 2, vk);
+  $('#ur-brukt').setAttribute('d', min > 0 ? urBue(URET.r - 18, URET.r, 0, Math.max(vk, 0.001)) : '');
+  $('#ur-viser').setAttribute('x2', x); $('#ur-viser').setAttribute('y2', y);
+  const [dag, tid] = motor.klokke(M, min).split(' ');
+  $('#ur-dag').textContent = dag; $('#ur-tid').textContent = tid;
+  const igjen = U.normal - min, ig = $('#ur-igjen');
+  ig.textContent = igjen >= 0 ? `${motor.varighet(igjen)} igjen av uka` : `Helgejobbing! ${motor.varighet(-igjen)}`;
+  ig.classList.toggle('helg', igjen < 0);
 }
 
 function sparkline(verdier) {
@@ -999,7 +1097,7 @@ function bindHendelser() {
 
   $('#innhold').addEventListener('click', (e) => {
     const reis = e.target.closest('[data-reis]');
-    if (reis) { if (S.uke.sted !== reis.dataset.reis && !trekk({ t: 'reis', til: reis.dataset.reis })?.feil) toast(`Du er på ${motor.stedet(M, reis.dataset.reis).kort}.`); return tegn(); }
+    if (reis) { if (S.uke.sted !== reis.dataset.reis) trekk({ t: 'reis', til: reis.dataset.reis }); return tegn(); }
     const uke = e.target.closest('[data-uke]');
     if (uke) {
       const t = uke.dataset.uke;

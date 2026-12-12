@@ -18,13 +18,13 @@
     "tid": { "sak": 180, "sakPerHete": 60, "deleger": 30, "statssekretaer": 60, "budsjettpost": 60, "avtale": 240, "reformTrinn": 60, "leggFrem": 120, "ks": 180, "sporretime": 60, "intervju": 120, "partiet": 240, "besok": 180 },
     "sporretimeStart": 1320,
     "steder": [
-      { "id": "kontoret", "navn": "Statsministerens kontor", "kort": "Kontoret", "ikon": "📥", "reise": 5, "x": 52, "y": 26, "tekst": "Innboksen. Saker tas her." },
-      { "id": "stortinget", "navn": "Stortinget", "kort": "Stortinget", "ikon": "🏛️", "reise": 5, "x": 52, "y": 58, "tekst": "Spørretimen onsdag kl. 10, avtaler med partiene og reformer." },
-      { "id": "finans", "navn": "Finansdepartementet", "kort": "Finans", "ikon": "💰", "reise": 5, "x": 30, "y": 46, "tekst": "Budsjettet. Hver post du endrer, tar en time." },
-      { "id": "ks", "navn": "Kommunenes hus (KS)", "kort": "KS", "ikon": "🏘️", "reise": 10, "x": 22, "y": 70, "tekst": "Forhandlingene med kommunene om våren." },
-      { "id": "partiet", "navn": "Partikontoret", "kort": "Partiet", "ikon": "📣", "reise": 10, "x": 72, "y": 38, "tekst": "Et møte med partiet gir ro og politisk kapital." },
-      { "id": "medier", "navn": "NRK Marienlyst", "kort": "NRK", "ikon": "📺", "reise": 15, "x": 14, "y": 16, "tekst": "Stiller du i Dagsrevyen, roer det mediene." },
-      { "id": "landet", "navn": "Rundt i landet", "kort": "Landet", "ikon": "✈️", "reise": 180, "x": 88, "y": 82, "tekst": "Besøk en kommune. Flyturen tar tre timer hver vei." }
+      {"id": "kontoret", "navn": "Statsministerens kontor", "kort": "Kontoret", "ikon": "📥", "reise": 5, "tekst": "Innboksen. Saker tas her.", "farge": "#C8553D", "plass": 112, "vert": {"navn": "Hanne Hastesak", "rolle": "statssekretær", "ansikt": "👩‍💼"}},
+      {"id": "stortinget", "navn": "Stortinget", "kort": "Stortinget", "ikon": "🏛️", "reise": 5, "tekst": "Spørretimen onsdag kl. 10, avtaler med partiene og reformer.", "farge": "#8E5B9E", "plass": 501, "vert": {"navn": "Ragnhild Reglement", "rolle": "stortingspresident", "ansikt": "👩‍⚖️"}},
+      {"id": "finans", "navn": "Finansdepartementet", "kort": "Finans", "ikon": "💰", "reise": 5, "tekst": "Budsjettet. Hver post du endrer, tar en time.", "farge": "#3C7A5A", "plass": 760, "vert": {"navn": "Kjell Kronesen", "rolle": "finansminister", "ansikt": "👨‍💼"}},
+      {"id": "ks", "navn": "Kommunenes hus (KS)", "kort": "KS", "ikon": "🏘️", "reise": 10, "tekst": "Forhandlingene med kommunene om våren.", "farge": "#D08C2E", "plass": 652, "vert": {"navn": "Oddvar Overføring", "rolle": "leder i KS", "ansikt": "👨‍🦳"}},
+      {"id": "partiet", "navn": "Partikontoret", "kort": "Partiet", "ikon": "📣", "reise": 10, "tekst": "Et møte med partiet gir ro og politisk kapital.", "farge": "#B3261E", "plass": 215, "vert": {"navn": "Gunnar Grasrot", "rolle": "partisekretær", "ansikt": "🧔"}},
+      {"id": "medier", "navn": "NRK Marienlyst", "kort": "NRK", "ikon": "📺", "reise": 15, "tekst": "Stiller du i Dagsrevyen, roer det mediene.", "farge": "#2F5E8E", "plass": 22, "vert": {"navn": "Sofie Skarp", "rolle": "programleder i Dagsrevyen", "ansikt": "👩‍🦰"}},
+      {"id": "landet", "navn": "Rundt i landet", "kort": "Landet", "ikon": "✈️", "reise": 180, "tekst": "Besøk en kommune. Flyturen tar tre timer hver vei.", "farge": "#4A8FA8", "plass": 330, "vert": {"navn": "Lars Landing", "rolle": "flyger", "ansikt": "🧑‍✈️"}}
     ]
   },
   "kapital": { "start": 10, "basis": 3, "maks": 15 },
